@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import {
   expectAppView,
+  expectComposerRunDelivery,
   expectCreateScheduledTaskInput,
   expectCustomProviderConfig,
   expectForkThreadInput,
@@ -50,6 +51,12 @@ test("IPC request validation allowlists composer delivery modes", () => {
   expect(() => expectOptionalDeliverOptions({ deliverAs: "immediate" })).toThrow(
     "options.deliverAs must be steer or followUp",
   );
+});
+
+test("IPC request validation allowlists the run delivery preference", () => {
+  expect(expectComposerRunDelivery("followUp")).toBe("followUp");
+  expect(expectComposerRunDelivery("steer")).toBe("steer");
+  expect(() => expectComposerRunDelivery("queue")).toThrow("delivery must be steer or followUp");
 });
 
 test("IPC request validation rejects unknown enum values", () => {

@@ -69,6 +69,11 @@ export function useSessionComposer(params: UseSessionComposerParams) {
     annotations,
   } = params;
 
+  // App-wide preference: what a message sent mid-run does, and therefore what the modified
+  // Enter does by being its inverse.
+  const composerRunDelivery = snapshot?.composerRunDelivery ?? "followUp";
+  const inverseRunDelivery = composerRunDelivery === "steer" ? "followUp" : "steer";
+
   // Attachments optimistically hidden while their submit is in flight. Scoped to the
   // submitted ids (not a blanket flag) because the submit IPC resolves only after the
   // whole agent turn finishes; a blanket flag hid every attachment added mid-run.
@@ -146,7 +151,7 @@ export function useSessionComposer(params: UseSessionComposerParams) {
         api.submitComposer(
           text,
           selectedSession.status === "running"
-            ? { deliverAs: options.deliverAs ?? "followUp" }
+            ? { deliverAs: options.deliverAs ?? composerRunDelivery }
             : undefined,
         ),
       );
@@ -373,7 +378,9 @@ export function useSessionComposer(params: UseSessionComposerParams) {
       selectedSession?.status === "running"
     ) {
       event.preventDefault();
-      submitComposerDraft({ deliverAs: event.metaKey || event.ctrlKey ? "steer" : "followUp" });
+      submitComposerDraft({
+        deliverAs: event.metaKey || event.ctrlKey ? inverseRunDelivery : composerRunDelivery,
+      });
       return;
     }
 

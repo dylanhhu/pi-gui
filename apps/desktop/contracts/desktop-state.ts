@@ -91,6 +91,13 @@ export type ComposerAttachment = ComposerImageAttachment | ComposerFileAttachmen
 
 export type QueuedComposerMessageMode = "steer" | "followUp";
 
+/** How the composer delivers a message sent while a run is already in progress. */
+export type ComposerRunDelivery = QueuedComposerMessageMode;
+
+export function isComposerRunDelivery(value: unknown): value is ComposerRunDelivery {
+  return value === "steer" || value === "followUp";
+}
+
 export interface QueuedComposerMessage {
   readonly id: string;
   readonly mode: QueuedComposerMessageMode;
@@ -514,6 +521,8 @@ export interface DesktopAppState {
   /** Folder groups the user collapsed in the sidebar, by workspace id. */
   readonly collapsedWorkspaceIds: readonly string[];
   readonly enableTransparency: boolean;
+  /** App-wide default, rather than the usual per-thread state. */
+  readonly composerRunDelivery: ComposerRunDelivery;
   readonly startupDiagnostics: readonly StartupDiagnostic[];
   readonly revision: number;
   readonly lastError?: string;
@@ -572,6 +581,7 @@ export function createEmptyDesktopAppState(): DesktopAppState {
     threadGrouping: "time",
     collapsedWorkspaceIds: [],
     enableTransparency: false,
+    composerRunDelivery: "followUp",
     startupDiagnostics: [],
     revision: 0,
   };

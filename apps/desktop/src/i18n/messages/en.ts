@@ -177,6 +177,13 @@ export const en = {
   "settings.general.skillCommands.description":
     "Offer each skill as a slash command in the composer.",
   "settings.general.skillCommands.label": "Enable skill slash commands",
+  "settings.general.groupComposer": "Composer",
+  "settings.general.runDelivery.title": "Sending during a run",
+  "settings.general.runDelivery.description":
+    "What Enter does while the agent is working. The other mode stays on the run shortcut.",
+  "settings.general.runDelivery.label": "Delivery while a run is in progress",
+  "settings.general.runDelivery.followUp": "Queue",
+  "settings.general.runDelivery.steer": "Steer",
   "settings.general.groupTerminal": "Terminal",
   "settings.general.shell.title": "Shell",
   "settings.general.shell.description":
@@ -255,8 +262,8 @@ export const en = {
   "settings.shortcuts.switchRecent": "Switch to recent thread",
   "settings.shortcuts.cycleThreads": "Cycle through threads",
   "settings.shortcuts.findInThread": "Find in thread",
-  "settings.shortcuts.send": "Send message, or queue it during a run",
-  "settings.shortcuts.steer": "Steer the running agent",
+  "settings.shortcuts.send": "Send message",
+  "settings.shortcuts.steer": "Send during a run with the other delivery mode",
   "settings.shortcuts.newLine": "New line",
   "settings.shortcuts.toggleTerminal": "Toggle terminal",
   "settings.shortcuts.newTerminalTab": "New terminal tab",

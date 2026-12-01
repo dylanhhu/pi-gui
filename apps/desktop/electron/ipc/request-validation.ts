@@ -23,7 +23,9 @@ import {
   type ThemeMode,
   type ThemePresetId,
   type ThreadGrouping,
+  type ComposerRunDelivery,
   type WorkspaceSessionTarget,
+  isComposerRunDelivery,
   isThreadGrouping,
 } from "../../contracts/desktop-state";
 import type {
@@ -149,6 +151,13 @@ export function expectAppView(value: unknown, name = "view"): AppView {
 export function expectThreadGrouping(value: unknown, name = "grouping"): ThreadGrouping {
   if (!isThreadGrouping(value)) {
     throw new TypeError(`${name} must be time or workspace`);
+  }
+  return value;
+}
+
+export function expectComposerRunDelivery(value: unknown, name = "delivery"): ComposerRunDelivery {
+  if (!isComposerRunDelivery(value)) {
+    throw new TypeError(`${name} must be steer or followUp`);
   }
   return value;
 }

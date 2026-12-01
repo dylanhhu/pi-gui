@@ -43,6 +43,7 @@ import {
   childThreadLinksOf,
   type ComposerAttachment,
   type ComposerDraftSyncSource,
+  type ComposerRunDelivery,
   type ExtensionCommandCompatibilityRecord,
   type ModelSettingsScopeMode,
   createEmptyDesktopAppState,
@@ -1385,6 +1386,21 @@ export class DesktopAppStore {
     return this.emit();
   }
 
+  async setComposerRunDelivery(composerRunDelivery: ComposerRunDelivery): Promise<DesktopAppState> {
+    await this.initialize();
+    if (this.state.composerRunDelivery === composerRunDelivery) {
+      return structuredClone(this.state);
+    }
+    this.state = {
+      ...this.state,
+      composerRunDelivery,
+      lastError: undefined,
+      revision: this.state.revision + 1,
+    };
+    await this.persistUiState();
+    return this.emit();
+  }
+
   async setThreadGrouping(threadGrouping: ThreadGrouping): Promise<DesktopAppState> {
     await this.initialize();
     if (this.state.threadGrouping === threadGrouping) {
@@ -2281,6 +2297,7 @@ export class DesktopAppStore {
       threadGrouping: persisted.threadGrouping ?? "time",
       collapsedWorkspaceIds: persisted.collapsedWorkspaceIds ?? [],
       enableTransparency: persisted.enableTransparency ?? this.state.enableTransparency,
+      composerRunDelivery: persisted.composerRunDelivery ?? "followUp",
       ...this.orchestrationChildrenState(persisted.orchestrationChildren ?? []),
     };
 
@@ -4144,6 +4161,7 @@ export class DesktopAppStore {
       collapsedWorkspaceIds:
         this.state.collapsedWorkspaceIds.length > 0 ? this.state.collapsedWorkspaceIds : undefined,
       enableTransparency: this.state.enableTransparency,
+      composerRunDelivery: this.state.composerRunDelivery,
       orchestrationChildren: orchestration.toPersistedOrchestrationChildren(
         this.state.orchestrationChildren,
       ),

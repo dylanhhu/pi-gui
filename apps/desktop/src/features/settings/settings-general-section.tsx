@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { RuntimeSnapshot } from "@pi-gui/session-driver/runtime-types";
-import type { ModelSettingsScopeMode } from "../../../contracts/desktop-state";
+import type { ComposerRunDelivery, ModelSettingsScopeMode } from "../../../contracts/desktop-state";
 import { useTranslation } from "../../i18n";
 import { SettingsSegmented, SettingsSwitch } from "./settings-controls";
 import { SettingsGroup, SettingsRow } from "./settings-utils";
@@ -8,8 +8,10 @@ import { SettingsGroup, SettingsRow } from "./settings-utils";
 interface SettingsGeneralSectionProps {
   readonly runtime?: RuntimeSnapshot;
   readonly modelSettingsScopeMode: ModelSettingsScopeMode;
+  readonly composerRunDelivery: ComposerRunDelivery;
   readonly integratedTerminalShell: string;
   readonly onSetModelSettingsScopeMode: (mode: ModelSettingsScopeMode) => void;
+  readonly onSetComposerRunDelivery: (delivery: ComposerRunDelivery) => void;
   readonly onSetIntegratedTerminalShell: (shellPath: string) => void;
   readonly onToggleSkillCommands: (enabled: boolean) => void;
 }
@@ -17,8 +19,10 @@ interface SettingsGeneralSectionProps {
 export function SettingsGeneralSection({
   runtime,
   modelSettingsScopeMode,
+  composerRunDelivery,
   integratedTerminalShell,
   onSetModelSettingsScopeMode,
+  onSetComposerRunDelivery,
   onSetIntegratedTerminalShell,
   onToggleSkillCommands,
 }: SettingsGeneralSectionProps) {
@@ -60,6 +64,23 @@ export function SettingsGeneralSection({
             checked={runtime?.settings.enableSkillCommands ?? true}
             label={t("settings.general.skillCommands.label")}
             onChange={onToggleSkillCommands}
+          />
+        </SettingsRow>
+      </SettingsGroup>
+
+      <SettingsGroup title={t("settings.general.groupComposer")}>
+        <SettingsRow
+          title={t("settings.general.runDelivery.title")}
+          description={t("settings.general.runDelivery.description")}
+        >
+          <SettingsSegmented
+            label={t("settings.general.runDelivery.label")}
+            options={[
+              { value: "followUp", label: t("settings.general.runDelivery.followUp") },
+              { value: "steer", label: t("settings.general.runDelivery.steer") },
+            ]}
+            value={composerRunDelivery}
+            onChange={onSetComposerRunDelivery}
           />
         </SettingsRow>
       </SettingsGroup>

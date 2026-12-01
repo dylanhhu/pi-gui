@@ -4,6 +4,7 @@ import type {
   RuntimeSnapshot,
 } from "@pi-gui/session-driver/runtime-types";
 import type {
+  ComposerRunDelivery,
   ModelSettingsScopeMode,
   NotificationPreferences,
   ThemePresetId,
@@ -37,11 +38,13 @@ interface SettingsViewProps {
   readonly notificationPermissionStatus: DesktopNotificationPermissionStatus;
   readonly notificationPermissionPending: boolean;
   readonly modelSettingsScopeMode: ModelSettingsScopeMode;
+  readonly composerRunDelivery: ComposerRunDelivery;
   readonly integratedTerminalShell: string;
   readonly themeMode: "system" | "light" | "dark";
   readonly themePresetId: ThemePresetId;
   readonly enableTransparency: boolean;
   readonly onSetModelSettingsScopeMode: (mode: ModelSettingsScopeMode) => void;
+  readonly onSetComposerRunDelivery: (delivery: ComposerRunDelivery) => void;
   readonly onSetDefaultModel: (provider: string, modelId: string) => void;
   readonly onSetThinkingLevel: (
     thinkingLevel: RuntimeSettingsSnapshot["defaultThinkingLevel"],
@@ -75,11 +78,13 @@ export function SettingsView({
   notificationPermissionStatus,
   notificationPermissionPending,
   modelSettingsScopeMode,
+  composerRunDelivery,
   integratedTerminalShell,
   themeMode,
   themePresetId,
   enableTransparency,
   onSetModelSettingsScopeMode,
+  onSetComposerRunDelivery,
   onSetDefaultModel,
   onSetThinkingLevel,
   onToggleSkillCommands,
@@ -156,8 +161,10 @@ export function SettingsView({
             <SettingsGeneralSection
               runtime={runtime}
               modelSettingsScopeMode={modelSettingsScopeMode}
+              composerRunDelivery={composerRunDelivery}
               integratedTerminalShell={integratedTerminalShell}
               onSetModelSettingsScopeMode={onSetModelSettingsScopeMode}
+              onSetComposerRunDelivery={onSetComposerRunDelivery}
               onSetIntegratedTerminalShell={onSetIntegratedTerminalShell}
               onToggleSkillCommands={onToggleSkillCommands}
             />

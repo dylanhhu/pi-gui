@@ -62,8 +62,12 @@ the review tab, your worktrees, and tabs from desktop extensions. Each task keep
 | <kbd>⌘</kbd> <kbd>J</kbd>                          | Toggle the terminal                   |
 | <kbd>⌘</kbd> <kbd>R</kbd>                          | Toggle the Review tab                 |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>B</kbd>             | Show or hide the workbench            |
-| <kbd>Enter</kbd> while a run is going              | Queue a follow-up                     |
-| <kbd>⌘</kbd> <kbd>Enter</kbd> while a run is going | Steer the current run                 |
+| <kbd>Enter</kbd> while a run is going              | Send with the default delivery mode   |
+| <kbd>⌘</kbd> <kbd>Enter</kbd> while a run is going | Send with the other delivery mode     |
+
+Queue and steer are the two delivery modes: a queued message waits for the turn to finish,
+a steered one joins the run as it goes. Enter takes whichever mode Settings → General →
+Composer names, and <kbd>⌘</kbd> <kbd>Enter</kbd> takes the opposite one. Queue is the default.
 
 ### And the rest
 

@@ -59,6 +59,7 @@ import type { RuntimeSettingsSnapshot } from "@pi-gui/session-driver/runtime-typ
 import type {
   AppView,
   ComposerAttachment,
+  ComposerRunDelivery,
   CreateSessionInput,
   CreateWorktreeInput,
   DesktopAppState,
@@ -302,6 +303,8 @@ contextBridge.exposeInMainWorld("piApp", {
     ipcRenderer.invoke(desktopIpc.setSidebarCollapsed, collapsed) as Promise<DesktopAppState>,
   setThreadGrouping: (grouping: ThreadGrouping) =>
     ipcRenderer.invoke(desktopIpc.setThreadGrouping, grouping) as Promise<DesktopAppState>,
+  setComposerRunDelivery: (delivery: ComposerRunDelivery) =>
+    ipcRenderer.invoke(desktopIpc.setComposerRunDelivery, delivery) as Promise<DesktopAppState>,
   setWorkspaceCollapsed: (workspaceId: string, collapsed: boolean) =>
     ipcRenderer.invoke(
       desktopIpc.setWorkspaceCollapsed,

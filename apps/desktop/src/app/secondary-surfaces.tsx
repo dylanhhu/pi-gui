@@ -7,7 +7,12 @@ import {
   type SetStateAction,
 } from "react";
 import type { RuntimeSnapshot } from "@pi-gui/session-driver/runtime-types";
-import type { AppView, DesktopAppState, WorkspaceRecord } from "../../contracts/desktop-state";
+import type {
+  AppView,
+  ComposerRunDelivery,
+  DesktopAppState,
+  WorkspaceRecord,
+} from "../../contracts/desktop-state";
 import { updateSnapshot } from "./desktop-app-state";
 import { getEffectiveModelRuntime } from "../features/settings/model-settings";
 import {
@@ -173,6 +178,14 @@ export function SecondarySurfaces({
     void updateSnapshot(setSnapshot, () => api.setModelSettingsScopeMode(mode)).catch(
       (error: unknown) => {
         console.error("[renderer] setModelSettingsScopeMode failed", error);
+      },
+    );
+  };
+
+  const handleSetComposerRunDelivery = (delivery: ComposerRunDelivery) => {
+    void updateSnapshot(setSnapshot, () => api.setComposerRunDelivery(delivery)).catch(
+      (error: unknown) => {
+        console.error("[renderer] setComposerRunDelivery failed", error);
       },
     );
   };
@@ -458,6 +471,7 @@ export function SecondarySurfaces({
           notificationPermissionStatus={notificationPermissionStatus}
           notificationPermissionPending={notificationPermissionPending}
           modelSettingsScopeMode={snapshot.modelSettingsScopeMode}
+          composerRunDelivery={snapshot.composerRunDelivery}
           integratedTerminalShell={snapshot.integratedTerminalShell}
           themeMode={snapshot.themeMode}
           themePresetId={snapshot.themePresetId}
@@ -470,6 +484,7 @@ export function SecondarySurfaces({
           onSaveCustomProvider={handleSaveCustomProvider}
           onDeleteCustomProvider={handleDeleteCustomProvider}
           onSetModelSettingsScopeMode={handleSetModelSettingsScopeMode}
+          onSetComposerRunDelivery={handleSetComposerRunDelivery}
           onSetDefaultModel={handleSetDefaultModel}
           onSetNotificationPreferences={handleSetNotificationPreferences}
           onSetIntegratedTerminalShell={handleSetIntegratedTerminalShell}

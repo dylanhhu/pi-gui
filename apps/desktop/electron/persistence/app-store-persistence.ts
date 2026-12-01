@@ -2,6 +2,7 @@ import type {
   AppView,
   ExtensionCommandCompatibilityRecord,
   ModelSettingsScopeMode,
+  ComposerRunDelivery,
   NotificationPreferences,
   OrchestrationEvidenceRecord,
   OrchestrationChildThread,
@@ -11,7 +12,12 @@ import type {
   ThemePresetId,
   ThreadGrouping,
 } from "../../contracts/desktop-state";
-import { isThemeMode, isThemePresetId, isThreadGrouping } from "../../contracts/desktop-state";
+import {
+  isThemeMode,
+  isThemePresetId,
+  isThreadGrouping,
+  isComposerRunDelivery,
+} from "../../contracts/desktop-state";
 import type { ExtensionFlagValues } from "@pi-gui/session-driver";
 import type { ModelSettingsSnapshot } from "@pi-gui/session-driver/runtime-types";
 import { readJsonWithBackup, writeFileAtomicQueued } from "./atomic-file-write";
@@ -50,6 +56,8 @@ export interface PersistedUiState {
   readonly appGlobalModelSettings?: ModelSettingsSnapshot;
   readonly sidebarCollapsed?: boolean;
   readonly threadGrouping?: ThreadGrouping;
+  /** How the composer delivers a message sent while a run is already in progress. */
+  readonly composerRunDelivery?: ComposerRunDelivery;
   readonly collapsedWorkspaceIds?: readonly string[];
   readonly allowMultiple?: boolean;
   readonly enableTransparency?: boolean;
@@ -125,6 +133,9 @@ export function decodePersistedUiState(parsed: unknown): LegacyPersistedUiState 
       typeof candidate.sidebarCollapsed === "boolean" ? candidate.sidebarCollapsed : undefined,
     threadGrouping: isThreadGrouping(candidate.threadGrouping)
       ? candidate.threadGrouping
+      : undefined,
+    composerRunDelivery: isComposerRunDelivery(candidate.composerRunDelivery)
+      ? candidate.composerRunDelivery
       : undefined,
     collapsedWorkspaceIds: toStringArray(candidate.collapsedWorkspaceIds),
     allowMultiple:
@@ -222,6 +233,7 @@ function validateUiState(value: unknown): Record<string, unknown> {
       "appGlobalModelSettings",
       "sidebarCollapsed",
       "threadGrouping",
+      "composerRunDelivery",
       "collapsedWorkspaceIds",
       "allowMultiple",
       "enableTransparency",
@@ -280,6 +292,7 @@ function validateUiState(value: unknown): Record<string, unknown> {
     optional(root, key, boolean);
   optional(root, "activeView", (v) => toAppView(v) !== undefined);
   optional(root, "threadGrouping", isThreadGrouping);
+  optional(root, "composerRunDelivery", isComposerRunDelivery);
   optional(root, "themeMode", isThemeMode);
   optional(root, "themePresetId", isThemePresetId);
   optional(root, "modelSettingsScopeMode", (v) => v === "per-repo" || v === "app-global");

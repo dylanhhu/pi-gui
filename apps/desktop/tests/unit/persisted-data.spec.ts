@@ -21,6 +21,7 @@ for (const invalid of [
   { version: 19, extensionFlagsByWorkspace: { ws: { retries: 3 } } },
   { version: 19, extensionFlagsBySession: { "ws:sess": ["plan"] } },
   { version: 19, collapsedWorkspaceIds: ["alpha", 42] },
+  { version: 19, composerRunDelivery: "queue" },
   [],
 ]) {
   test(`preserves invalid UI state ${JSON.stringify(invalid)}`, async () => {
@@ -96,6 +97,20 @@ test("reads ui-state without folded folders and writes the collapsed ids", async
   expect(written.version).toBe(19);
   expect(written.collapsedWorkspaceIds).toEqual(["alpha"]);
   expect((await readPersistedUiState(path)).collapsedWorkspaceIds).toEqual(["alpha"]);
+});
+
+test("reads ui-state without a run delivery choice and writes the saved one", async () => {
+  const path = join(await mkdtemp(join(tmpdir(), "ui-state-run-delivery-")), "ui-state.json");
+  await writeFile(path, JSON.stringify({ version: 19, composerDraft: "kept" }));
+  expect((await readPersistedUiState(path)).composerRunDelivery).toBeUndefined();
+  await writePersistedUiState(path, { composerDraft: "kept", composerRunDelivery: "steer" });
+  const written = JSON.parse(await readFile(path, "utf8")) as {
+    version: number;
+    composerRunDelivery: string;
+  };
+  expect(written.version).toBe(19);
+  expect(written.composerRunDelivery).toBe("steer");
+  expect((await readPersistedUiState(path)).composerRunDelivery).toBe("steer");
 });
 
 test("backup recovery retains damaged bytes and the good backup", async () => {

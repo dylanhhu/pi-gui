@@ -33,6 +33,7 @@ import {
   expectAppView,
   expectBoolean,
   expectComposerAttachments,
+  expectComposerRunDelivery,
   expectCreateSessionInput,
   expectCreateWorktreeInput,
   expectCustomProviderConfig,
@@ -76,6 +77,7 @@ type StateOwner = Pick<
   | "setActiveView"
   | "setSidebarCollapsed"
   | "setThreadGrouping"
+  | "setComposerRunDelivery"
   | "setWorkspaceCollapsed"
   | "setThemeMode"
   | "setThemePresetId"
@@ -430,6 +432,9 @@ export function registerDesktopIpc({
   );
   ipcMain.handle(desktopIpc.setThreadGrouping, (event, rawGrouping: unknown) =>
     run(event, () => owners.state.setThreadGrouping(expectThreadGrouping(rawGrouping))),
+  );
+  ipcMain.handle(desktopIpc.setComposerRunDelivery, (event, rawDelivery: unknown) =>
+    run(event, () => owners.state.setComposerRunDelivery(expectComposerRunDelivery(rawDelivery))),
   );
   ipcMain.handle(
     desktopIpc.setWorkspaceCollapsed,
