@@ -39,6 +39,7 @@ import { renderBuiltinToolPanel } from "../features/workbench/builtin-tools";
 import { useWorkbenchWidth } from "../features/workbench/use-workbench-width";
 import type { WorkspaceFileLine } from "../features/conversation/workspace-file-line";
 import { buildModelOptions } from "../features/conversation/composer-commands";
+import { resolveConversationThinkingContext } from "../lib/thinking-level-options";
 import { getDesktopShortcutLabel } from "../../contracts/ipc";
 import { CommandPaletteSurface } from "../features/command-palette/command-palette-surface";
 import { deriveModelOnboardingState } from "../features/settings/model-onboarding";
@@ -189,19 +190,15 @@ export default function App() {
     ? linkedWorktreeByWorkspaceId.get(selectedWorkspace.id)
     : undefined;
   const selectedModelOptions = buildModelOptions(selectedModelRuntime);
-  const selectedDefaultEnabled = selectedModelOptions.some(
-    (m) =>
-      m.providerId === selectedModelRuntime?.settings.defaultProvider &&
-      m.modelId === selectedModelRuntime?.settings.defaultModelId,
+  const {
+    provider: resolvedSessionProvider,
+    modelId: resolvedSessionModelId,
+    thinkingLevel: resolvedSessionThinkingLevel,
+  } = resolveConversationThinkingContext(
+    selectedModelRuntime,
+    selectedSession?.config,
+    selectedModelOptions,
   );
-  const resolvedSessionProvider =
-    selectedSession?.config?.provider ??
-    (selectedDefaultEnabled ? selectedModelRuntime?.settings.defaultProvider : undefined);
-  const resolvedSessionModelId =
-    selectedSession?.config?.modelId ??
-    (selectedDefaultEnabled ? selectedModelRuntime?.settings.defaultModelId : undefined);
-  const resolvedSessionThinkingLevel =
-    selectedSession?.config?.thinkingLevel ?? selectedModelRuntime?.settings.defaultThinkingLevel;
   const selectedSessionModelOnboarding = deriveModelOnboardingState(selectedModelRuntime, {
     provider: resolvedSessionProvider,
     modelId: resolvedSessionModelId,
@@ -507,6 +504,8 @@ export default function App() {
     setComposerDraft,
     selectedRuntime,
     selectedModelRuntime,
+    selectedProvider: resolvedSessionProvider,
+    selectedModelId: resolvedSessionModelId,
     sessionCommands: selectedSessionCommands,
     commandCompatibility: selectedWorkspaceCommandCompatibility,
     selectedSessionKey,

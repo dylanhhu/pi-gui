@@ -391,6 +391,9 @@ importers:
 
   packages/pi-sdk-driver:
     dependencies:
+      '@earendil-works/pi-ai':
+        specifier: ^1.6.0
+        version: 1.6.0(@aws-sdk/credential-provider-node@3.972.83)(@smithy/signature-v4@5.7.3)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.21.3)(zod@4.3.6)
       '@earendil-works/pi-coding-agent':
         specifier: ^1.6.0
         version: 1.6.0(@aws-sdk/credential-provider-node@3.972.83)(@smithy/signature-v4@5.7.3)(google-auth-library@10.9.1)(ws@8.21.3)(zod@4.3.6)
@@ -403,10 +406,6 @@ importers:
       '@pi-gui/session-driver':
         specifier: workspace:*
         version: link:../session-driver
-    devDependencies:
-      '@earendil-works/pi-ai':
-        specifier: ^1.6.0
-        version: 1.6.0(@aws-sdk/credential-provider-node@3.972.83)(@smithy/signature-v4@5.7.3)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.21.3)(zod@4.3.6)
 
   packages/session-driver: {}
 

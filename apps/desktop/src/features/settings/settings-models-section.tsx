@@ -3,8 +3,10 @@ import type {
   RuntimeModelRecord,
   RuntimeSettingsSnapshot,
   RuntimeSnapshot,
+  RuntimeThinkingLevel,
 } from "@pi-gui/session-driver/runtime-types";
 import { useTranslation, type Translate } from "../../i18n";
+import { supportedThinkingLevelsForModel } from "../../lib/thinking-level-options";
 import { SearchIcon } from "../../ui/icons";
 import { SettingsSelect, SettingsSwitch } from "./settings-controls";
 import {
@@ -25,8 +27,15 @@ interface SettingsModelsSectionProps {
   readonly onOpenProviders: () => void;
 }
 
-function thinkingOptions(t: Translate) {
-  return THINKING_LEVELS.map((level) => ({ value: level, label: labelForThinking(level, t) }));
+function thinkingOptions(
+  t: Translate,
+  supportedLevels: readonly RuntimeThinkingLevel[] | undefined,
+) {
+  const supported = supportedLevels ? new Set(supportedLevels) : undefined;
+  return THINKING_LEVELS.filter((level) => !supported || supported.has(level)).map((level) => ({
+    value: level,
+    label: labelForThinking(level, t),
+  }));
 }
 
 function modelPattern(model: RuntimeModelRecord): string {
@@ -59,9 +68,16 @@ export function SettingsModelsSection({
   const defaultModelId = runtime?.settings.defaultModelId;
   const defaultValue =
     defaultProvider && defaultModelId ? `${defaultProvider}:${defaultModelId}` : undefined;
-  const defaultIsEnabled = enabledModels.some(
+  const defaultModel = enabledModels.find(
     (model) => model.providerId === defaultProvider && model.modelId === defaultModelId,
   );
+  const defaultIsEnabled = Boolean(defaultModel);
+  const defaultThinkingLevels = supportedThinkingLevelsForModel(
+    runtime,
+    defaultProvider,
+    defaultModelId,
+  );
+  const visibleThinkingLevels = defaultIsEnabled ? defaultThinkingLevels : undefined;
 
   const searching = query.trim().length > 0;
   const visibleAvailable = filterModels(availableModels, query);
@@ -97,7 +113,7 @@ export function SettingsModelsSection({
         >
           <SettingsSelect
             label={t("ui.reasoning")}
-            options={thinkingOptions(t)}
+            options={thinkingOptions(t, visibleThinkingLevels)}
             value={runtime?.settings.defaultThinkingLevel ?? undefined}
             onChange={onSetThinkingLevel}
           />

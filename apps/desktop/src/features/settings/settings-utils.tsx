@@ -1,17 +1,12 @@
 import type { ReactNode } from "react";
-import type {
-  RuntimeSettingsSnapshot,
-  RuntimeSnapshot,
+import {
+  RUNTIME_THINKING_LEVELS,
+  type RuntimeSettingsSnapshot,
+  type RuntimeSnapshot,
 } from "@pi-gui/session-driver/runtime-types";
 import { useTranslation, type MessageKey, type Translate } from "../../i18n";
 
-export const THINKING_LEVELS: NonNullable<RuntimeSettingsSnapshot["defaultThinkingLevel"]>[] = [
-  "low",
-  "medium",
-  "high",
-  "xhigh",
-  "max",
-];
+export const THINKING_LEVELS = RUNTIME_THINKING_LEVELS;
 
 const THINKING_LABEL_KEYS: Readonly<
   Record<NonNullable<RuntimeSettingsSnapshot["defaultThinkingLevel"]>, MessageKey>

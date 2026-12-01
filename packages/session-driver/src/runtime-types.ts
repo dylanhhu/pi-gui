@@ -14,6 +14,18 @@ export interface RuntimeSourceInfo {
   readonly baseDir?: string;
 }
 
+export const RUNTIME_THINKING_LEVELS = [
+  "off",
+  "minimal",
+  "low",
+  "medium",
+  "high",
+  "xhigh",
+  "max",
+] as const;
+
+export type RuntimeThinkingLevel = (typeof RUNTIME_THINKING_LEVELS)[number];
+
 export interface RuntimeProviderRecord {
   readonly id: string;
   readonly name: string;
@@ -40,6 +52,8 @@ export interface RuntimeModelRecord {
   readonly available: boolean;
   readonly authType: RuntimeAuthType;
   readonly reasoning: boolean;
+  /** Thinking levels Pi reports for this model, in canonical order. */
+  readonly thinkingLevels: readonly RuntimeThinkingLevel[];
   readonly supportsImages: boolean;
   readonly scope: RuntimeModelScope;
 }
@@ -119,7 +133,7 @@ export function skillSlashCommand(name: string): string {
 export interface RuntimeSettingsSnapshot {
   readonly defaultProvider?: string;
   readonly defaultModelId?: string;
-  readonly defaultThinkingLevel?: "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
+  readonly defaultThinkingLevel?: RuntimeThinkingLevel;
   readonly enableSkillCommands: boolean;
   readonly enabledModelPatterns: readonly string[];
 }
@@ -127,7 +141,7 @@ export interface RuntimeSettingsSnapshot {
 export interface ModelSettingsSnapshot {
   readonly defaultProvider?: string;
   readonly defaultModelId?: string;
-  readonly defaultThinkingLevel?: "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
+  readonly defaultThinkingLevel?: RuntimeThinkingLevel;
   readonly enabledModelPatterns: readonly string[];
 }
 

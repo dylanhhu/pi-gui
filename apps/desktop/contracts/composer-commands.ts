@@ -131,7 +131,9 @@ function normalizeRuntimeCommandName(value: string): string {
 export function formatSessionConfigStatus(config?: SessionConfig): string {
   const parts = [
     config?.provider && config?.modelId ? `Model ${config.provider}:${config.modelId}` : undefined,
-    config?.thinkingLevel ? `Thinking ${config.thinkingLevel}` : undefined,
+    config?.thinkingLevel && config.thinkingLevel !== "off"
+      ? `Thinking ${config.thinkingLevel}`
+      : undefined,
   ].filter(Boolean);
 
   return parts.length > 0 ? parts.join(" · ") : "No session overrides set";

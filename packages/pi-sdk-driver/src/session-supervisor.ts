@@ -50,7 +50,10 @@ import type {
   WorkspaceId,
   WorkspaceRef,
 } from "@pi-gui/session-driver";
-import type { RuntimeCommandRecord } from "@pi-gui/session-driver/runtime-types";
+import {
+  RUNTIME_THINKING_LEVELS,
+  type RuntimeCommandRecord,
+} from "@pi-gui/session-driver/runtime-types";
 import { isMissingFileError, JsonCatalogStore } from "@pi-gui/catalogs/node";
 import type { SessionFileCatalogStorage } from "@pi-gui/catalogs";
 import { sessionKey } from "@pi-gui/session-driver";
@@ -3276,7 +3279,6 @@ function resolvedCatalogSessionTitle(existingTitle: string | undefined, infoTitl
 }
 
 const DEFAULT_SESSION_THINKING_LEVEL = "medium";
-const THINKING_LEVEL_ORDER = ["off", "low", "medium", "high", "xhigh", "max"] as const;
 type SessionTreeNodeRecord = ReturnType<SessionManager["getTree"]>[number];
 type SessionBranchEntry = ReturnType<SessionManager["getBranch"]>[number];
 type SessionMessageBranchEntry = Extract<SessionBranchEntry, { type: "message" }>;
@@ -3384,20 +3386,20 @@ async function removeIntermediateForkSession(
 
 function clampThinkingLevel(level: string, availableLevels: readonly string[]): string {
   const available = new Set(availableLevels);
-  const requestedIndex = THINKING_LEVEL_ORDER.indexOf(
-    level as (typeof THINKING_LEVEL_ORDER)[number],
+  const requestedIndex = RUNTIME_THINKING_LEVELS.indexOf(
+    level as (typeof RUNTIME_THINKING_LEVELS)[number],
   );
   if (requestedIndex === -1) {
     return availableLevels[0] ?? "off";
   }
-  for (let index = requestedIndex; index < THINKING_LEVEL_ORDER.length; index += 1) {
-    const candidate = THINKING_LEVEL_ORDER[index];
+  for (let index = requestedIndex; index < RUNTIME_THINKING_LEVELS.length; index += 1) {
+    const candidate = RUNTIME_THINKING_LEVELS[index];
     if (candidate && available.has(candidate)) {
       return candidate;
     }
   }
   for (let index = requestedIndex - 1; index >= 0; index -= 1) {
-    const candidate = THINKING_LEVEL_ORDER[index];
+    const candidate = RUNTIME_THINKING_LEVELS[index];
     if (candidate && available.has(candidate)) {
       return candidate;
     }

@@ -20,6 +20,7 @@ function model(
     available,
     authType: "api_key",
     reasoning: false,
+    thinkingLevels: ["off"],
     supportsImages: false,
     scope,
   };

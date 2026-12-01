@@ -28,6 +28,10 @@ import {
   readComposerAttachmentsFromFiles,
 } from "../../conversation/composer-attachments";
 import { buildModelOptions, parseTreeComposerCommand } from "../../conversation/composer-commands";
+import {
+  clampThinkingLevelToModel,
+  supportedThinkingLevelsForModel,
+} from "../../../lib/thinking-level-options";
 import type { PiDesktopApi } from "../../../../contracts/ipc";
 import { deriveModelOnboardingState } from "../../settings/model-onboarding";
 import { getEffectiveModelRuntime } from "../../settings/model-settings";
@@ -90,7 +94,27 @@ export function useNewThreadController(params: UseNewThreadControllerParams) {
     provider ?? (defaultEnabled ? runtime?.settings.defaultProvider : undefined);
   const resolvedModelId =
     modelId ?? (defaultEnabled ? runtime?.settings.defaultModelId : undefined);
-  const resolvedThinkingLevel = thinkingLevel ?? runtime?.settings.defaultThinkingLevel;
+  const supportedThinkingLevels = supportedThinkingLevelsForModel(
+    runtime,
+    resolvedProvider,
+    resolvedModelId,
+  );
+  const resolvedThinkingLevel =
+    clampThinkingLevelToModel(thinkingLevel, supportedThinkingLevels) ??
+    clampThinkingLevelToModel(runtime?.settings.defaultThinkingLevel, supportedThinkingLevels);
+  const composerThinkingLevel =
+    supportedThinkingLevels?.length === 1 && supportedThinkingLevels[0] === "off"
+      ? undefined
+      : resolvedThinkingLevel;
+
+  useEffect(() => {
+    if (
+      thinkingLevel &&
+      clampThinkingLevelToModel(thinkingLevel, supportedThinkingLevels) !== thinkingLevel
+    ) {
+      setThinkingLevel(undefined);
+    }
+  }, [resolvedProvider, resolvedModelId, thinkingLevel, supportedThinkingLevels]);
   const workspaceFlagDefaults = workspace
     ? snapshot?.extensionFlagsByWorkspace[workspace.id]
     : undefined;
@@ -220,6 +244,8 @@ export function useNewThreadController(params: UseNewThreadControllerParams) {
     setComposerDraft: updatePrompt,
     selectedRuntime: runtime,
     selectedModelRuntime: runtime,
+    selectedProvider: resolvedProvider,
+    selectedModelId: resolvedModelId,
     sessionCommands: [],
     commandCompatibility: [],
     selectedSessionKey: `new-thread:${workspace?.id ?? ""}`,
@@ -311,7 +337,7 @@ export function useNewThreadController(params: UseNewThreadControllerParams) {
       attachments,
       provider: resolvedProvider,
       modelId: resolvedModelId,
-      thinkingLevel: resolvedThinkingLevel,
+      thinkingLevel: composerThinkingLevel,
       ...(Object.keys(extensionFlags).length > 0 ? { extensionFlags } : {}),
     };
     startingGenerationRef.current = generation;
@@ -345,7 +371,7 @@ export function useNewThreadController(params: UseNewThreadControllerParams) {
     prompt,
     resolvedModelId,
     resolvedProvider,
-    resolvedThinkingLevel,
+    composerThinkingLevel,
     rootWorkspaceId,
     setSnapshot,
   ]);
@@ -481,7 +507,7 @@ export function useNewThreadController(params: UseNewThreadControllerParams) {
       composerError,
       resolvedProvider,
       resolvedModelId,
-      resolvedThinkingLevel,
+      resolvedThinkingLevel: composerThinkingLevel,
       extensionFlags,
       setExtensionFlag,
       modelOnboarding,
@@ -515,7 +541,7 @@ export function useNewThreadController(params: UseNewThreadControllerParams) {
       composerError,
       resolvedProvider,
       resolvedModelId,
-      resolvedThinkingLevel,
+      composerThinkingLevel,
       extensionFlags,
       setExtensionFlag,
       modelOnboarding,
