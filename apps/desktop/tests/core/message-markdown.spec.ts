@@ -29,6 +29,25 @@ const markdownResponse = [
   "Open the [issue](https://github.com/minghinmatthewlam/pi-gui/issues/19).",
 ].join("\n");
 
+const mermaidResponse = [
+  "## Mermaid rendering proof",
+  "",
+  "```mermaid",
+  "flowchart LR",
+  "  A[Start] --> B[Done]",
+  "```",
+  "",
+  "```mermaid",
+  "flowchart TD",
+  "  A[One] --> B[Two] --> C[Three] --> D[Four] --> E[Five] --> F[Six] --> G[Seven]",
+  "```",
+  "",
+  "```mermaid",
+  "flowchart LR",
+  "  broken -->",
+  "```",
+].join("\n");
+
 const tableResponse = [
   "## Table layout proof",
   "",
@@ -113,6 +132,127 @@ test("renders markdown formatting in assistant responses", async () => {
         fullPage: true,
       });
     }
+  } finally {
+    await secondRun.close();
+  }
+});
+
+test("previews Mermaid diagrams and opens a zoomable viewer", async () => {
+  test.setTimeout(90_000);
+  const userDataDir = await makeUserDataDir();
+  const workspacePath = await makeWorkspace("message-mermaid-workspace");
+  const firstRun = await launchDesktop(userDataDir, {
+    initialWorkspaces: [workspacePath],
+    testMode: "background",
+  });
+
+  let workspaceId = "";
+  let sessionId = "";
+  try {
+    const window = await firstRun.firstWindow();
+    await waitForWorkspaceByPath(window, workspacePath);
+    await createNamedThread(window, "Mermaid proof thread");
+    const state = await getDesktopState(window);
+    workspaceId = state.selectedWorkspaceId;
+    sessionId = state.selectedSessionId;
+  } finally {
+    await firstRun.close();
+  }
+
+  const sessionFilePath = await sessionFilePathFromCatalog(userDataDir, { workspaceId, sessionId });
+  await appendMessagesToSessionFile(sessionFilePath, [
+    { role: "user", text: "Return diagrams." },
+    { role: "assistant", text: mermaidResponse },
+  ]);
+
+  const secondRun = await launchDesktop(userDataDir, { testMode: "background" });
+  try {
+    const window = await secondRun.firstWindow();
+    await waitForWorkspaceByPath(window, workspacePath);
+
+    const messageRow = window.locator(".timeline-item--assistant", {
+      hasText: "Mermaid rendering proof",
+    });
+    await expect(messageRow).toBeVisible();
+    await expect(messageRow.locator("pre:has(.mermaid-diagram)")).toHaveCount(0);
+
+    const diagrams = messageRow.getByTestId("mermaid-diagram");
+    await expect(diagrams).toHaveCount(3);
+    await expect(diagrams.nth(0)).toHaveAttribute("data-state", "ready", { timeout: 20_000 });
+    await expect(diagrams.nth(1)).toHaveAttribute("data-state", "ready", { timeout: 20_000 });
+    await expect(diagrams.nth(2)).toHaveAttribute("data-state", "error", { timeout: 20_000 });
+
+    await expect(diagrams.nth(0)).toHaveAttribute("data-mode", "fit");
+    await expect(diagrams.nth(1)).toHaveAttribute("data-mode", "clip");
+    await expect(diagrams.nth(0).locator("svg")).toBeVisible();
+    await expect(diagrams.nth(1).getByTestId("mermaid-fade")).toBeVisible();
+    await expect(diagrams.nth(2)).toContainText("broken -->");
+
+    await expect
+      .poll(() =>
+        messageRow.evaluate((element) => {
+          const ready = [
+            ...element.querySelectorAll<HTMLElement>(".mermaid-diagram[data-state='ready']"),
+          ];
+          return ready.map((diagram) => {
+            const canvas = diagram.querySelector<HTMLElement>(".mermaid-diagram__canvas");
+            const svg = diagram.querySelector<SVGElement>("svg");
+            if (!canvas || !svg) {
+              return Number.POSITIVE_INFINITY;
+            }
+            const delta = Math.abs(
+              canvas.getBoundingClientRect().width - svg.getBoundingClientRect().width,
+            );
+            return delta < 1;
+          });
+        }),
+      )
+      .toEqual([true, true]);
+
+    const expand = diagrams.nth(0).getByTestId("mermaid-expand");
+    await expand.click();
+    const viewer = window.getByTestId("mermaid-viewer");
+    await expect(viewer).toBeVisible();
+    const stage = window.getByTestId("mermaid-viewer-stage");
+    const initialScale = Number(await stage.getAttribute("data-scale"));
+    expect(initialScale).toBeGreaterThan(0);
+    expect(
+      await stage.evaluate((element) => {
+        const canvas = element.querySelector<HTMLElement>(".mermaid-viewer__canvas");
+        const svg = element.querySelector("svg");
+        return canvas && svg
+          ? Math.abs(element.clientWidth - canvas.clientWidth) < 1 &&
+              Math.abs(canvas.getBoundingClientRect().width - svg.getBoundingClientRect().width) < 1
+          : false;
+      }),
+    ).toBe(true);
+
+    await viewer.getByRole("button", { name: "Zoom in" }).click();
+    await expect
+      .poll(async () => Number(await stage.getAttribute("data-scale")))
+      .toBeGreaterThan(initialScale);
+
+    await viewer.getByRole("button", { name: "Fit diagram" }).click();
+    await expect
+      .poll(async () => Math.abs(Number(await stage.getAttribute("data-scale")) - initialScale))
+      .toBeLessThan(0.001);
+
+    await window.keyboard.press("ArrowRight");
+    await expect
+      .poll(async () => Number(await stage.getAttribute("data-offset-x")))
+      .toBeLessThan(0);
+
+    for (let index = 0; index < 30; index += 1) {
+      await window.keyboard.press("ArrowRight");
+    }
+    const clampedOffset = await stage.getAttribute("data-offset-x");
+    await window.keyboard.press("ArrowRight");
+    await expect.poll(async () => stage.getAttribute("data-offset-x")).toBe(clampedOffset);
+
+    await viewer.getByRole("button", { name: "Fit diagram" }).click();
+    await window.keyboard.press("Escape");
+    await expect(viewer).toHaveCount(0);
+    await expect(expand).toBeFocused();
   } finally {
     await secondRun.close();
   }

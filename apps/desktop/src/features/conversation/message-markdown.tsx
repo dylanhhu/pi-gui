@@ -1,6 +1,8 @@
-import { memo, useMemo } from "react";
+import { Children, isValidElement, memo, useMemo, type ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { MermaidDiagram } from "./mermaid-diagram";
+import { isMermaidCodeClassName } from "./mermaid-sizing";
 import {
   remarkWorkspaceFileLines,
   workspaceFileLineFromAnchorProps,
@@ -15,7 +17,16 @@ function markdownComponents(
   return {
     code: ({ className, children }) => {
       const code = String(children).replace(/\n$/, "");
+      if (isMermaidCodeClassName(className)) {
+        return <MermaidDiagram code={code} />;
+      }
       return <code className={className}>{code}</code>;
+    },
+    pre: ({ children }) => {
+      if (hasMermaidChild(children)) {
+        return <>{children}</>;
+      }
+      return <pre>{children}</pre>;
     },
     a: ({ href, children, ...props }) => {
       const file = onOpenWorkspaceFileLine ? workspaceFileLineFromAnchorProps(props) : null;
@@ -49,6 +60,14 @@ function markdownComponents(
 }
 
 const PLAIN_MARKDOWN_COMPONENTS = markdownComponents();
+
+function hasMermaidChild(children: ReactNode): boolean {
+  return Children.toArray(children).some(
+    (child) =>
+      isValidElement<{ className?: unknown }>(child) &&
+      isMermaidCodeClassName(child.props.className),
+  );
+}
 
 // Memoized: remark parsing is the dominant render cost on long threads, and the
 // timeline re-renders on every streaming tick. `text` is a string, so shallow

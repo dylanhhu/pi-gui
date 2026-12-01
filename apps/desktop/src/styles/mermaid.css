@@ -1,0 +1,193 @@
+/* Mermaid diagrams are previews first: complete when legible, cropped when a
+   tall diagram cannot be scaled down without losing readable labels. */
+
+.mermaid-diagram {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  justify-self: stretch;
+  border: 1px solid var(--code-border);
+  border-radius: var(--radius-lg);
+  background: var(--code-block-bg);
+}
+
+.mermaid-diagram__trigger {
+  display: flex;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: 12px;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+  justify-content: center;
+}
+
+.mermaid-diagram__trigger:focus-visible {
+  outline: none;
+  box-shadow: inset var(--focus-ring);
+}
+
+.mermaid-diagram__canvas {
+  display: block;
+  flex: 0 0 auto;
+  max-width: 100%;
+}
+
+.mermaid-diagram__canvas svg {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  background: transparent !important;
+}
+
+.mermaid-diagram[data-mode="clip"] .mermaid-diagram__trigger {
+  align-items: flex-start;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 68%, rgba(0, 0, 0, 0.12) 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 68%, rgba(0, 0, 0, 0.12) 100%);
+}
+
+.mermaid-diagram__fade {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 104px;
+  pointer-events: none;
+  background: linear-gradient(
+    to top,
+    rgba(0, 0, 0, 0.88) 0%,
+    rgba(0, 0, 0, 0.55) 45%,
+    transparent 100%
+  );
+}
+
+.mermaid-diagram__expand {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 3px 8px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-pill);
+  color: var(--text-strong);
+  background: var(--surface-glass);
+  box-shadow: var(--elevation-hairline);
+  font-size: var(--text-xs);
+  line-height: var(--leading-tight);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-fast) var(--ease-out);
+}
+
+.mermaid-diagram:hover .mermaid-diagram__expand,
+.mermaid-diagram:focus-within .mermaid-diagram__expand {
+  opacity: 1;
+}
+
+.mermaid-diagram__fallback {
+  white-space: pre-wrap;
+}
+
+.mermaid-viewer {
+  position: fixed;
+  inset: var(--window-titlebar-height) 0 0;
+  z-index: 110;
+  display: grid;
+  overflow: hidden;
+  place-items: center;
+  background: var(--scrim);
+  backdrop-filter: blur(6px);
+  cursor: zoom-out;
+  outline: none;
+  -webkit-app-region: no-drag;
+}
+
+.mermaid-viewer__stage {
+  display: grid;
+  place-items: center;
+  transform-origin: center;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.mermaid-viewer__stage:active {
+  cursor: grabbing;
+}
+
+.mermaid-viewer__canvas {
+  width: 100%;
+  height: 100%;
+}
+
+.mermaid-viewer__canvas svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: transparent !important;
+}
+
+.mermaid-viewer__close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-round);
+  color: var(--text-strong);
+  background: var(--surface-overlay-hover);
+  font-size: 20px;
+  line-height: 1;
+}
+
+.mermaid-viewer__close:hover {
+  background: var(--overlay-active);
+}
+
+.mermaid-viewer__toolbar {
+  position: absolute;
+  bottom: 20px;
+  left: 50%;
+  display: flex;
+  gap: 2px;
+  padding: 5px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-pill);
+  background: var(--surface-glass);
+  box-shadow: var(--elevation-menu);
+  transform: translateX(-50%);
+}
+
+.mermaid-viewer__toolbar button {
+  min-width: 30px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: var(--radius-pill);
+  color: var(--text-strong);
+  font-size: var(--text-sm);
+}
+
+.mermaid-viewer__toolbar button:hover {
+  background: var(--overlay-hover);
+}
+
+.mermaid-viewer__toolbar span {
+  min-width: 48px;
+  align-self: center;
+  color: var(--muted-strong);
+  font-size: var(--text-xs);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mermaid-diagram__expand {
+    transition: none;
+  }
+}
