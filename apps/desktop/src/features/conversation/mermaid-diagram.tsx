@@ -407,6 +407,10 @@ function renderMermaidSvg(code: string, tokens: ThemeTokens): Promise<string> {
       startOnLoad: false,
       securityLevel: "strict",
       htmlLabels: false,
+      // The transcript shows its own fallback for a diagram it cannot parse. Mermaid's
+      // error renderer is not used, and asking for it would draw into a temporary node
+      // it appends to <body> and then leaves behind on the parse-error path.
+      suppressErrorRendering: true,
       theme: "base",
       themeVariables: {
         background: tokens["--main"] ?? "transparent",
@@ -420,8 +424,16 @@ function renderMermaidSvg(code: string, tokens: ThemeTokens): Promise<string> {
         fontFamily: "var(--font-mono)",
       },
     });
-    const { svg } = await mermaid.render(`pi-mermaid-${++renderSequence}`, code);
-    return DOMPurify.sanitize(svg);
+    const id = `pi-mermaid-${++renderSequence}`;
+    try {
+      const { svg } = await mermaid.render(id, code);
+      return DOMPurify.sanitize(svg);
+    } finally {
+      // Mermaid renders through `#d<id>` in <body>. A stray node there sits in normal
+      // flow below the app and makes the whole window scrollable, so never keep one.
+      document.getElementById(`d${id}`)?.remove();
+      document.getElementById(id)?.remove();
+    }
   });
 }
 
@@ -431,6 +443,7 @@ function loadMermaid(): Promise<MermaidModule> {
       startOnLoad: false,
       securityLevel: "strict",
       htmlLabels: false,
+      suppressErrorRendering: true,
       theme: "base",
     });
     return mermaid;

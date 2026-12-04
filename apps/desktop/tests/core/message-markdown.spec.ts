@@ -188,6 +188,28 @@ test("previews Mermaid diagrams and opens a zoomable viewer", async () => {
     await expect(diagrams.nth(1).getByTestId("mermaid-fade")).toBeVisible();
     await expect(diagrams.nth(2)).toContainText("broken -->");
 
+    // A failed diagram must not leave Mermaid's temporary body-level render node behind:
+    // it sits below the app in normal flow and turns the whole window into a scroller.
+    const bodyNodes = await window.evaluate(() => ({
+      stray: [...document.body.querySelectorAll("[id^='dpi-mermaid-']")].length,
+      extraBodyChildren: document.body.children.length - 1,
+      rootScrollRange:
+        document.documentElement.scrollHeight - document.documentElement.clientHeight,
+      bodyScrollRange: document.body.scrollHeight - document.body.clientHeight,
+    }));
+    expect(bodyNodes).toEqual({
+      stray: 0,
+      extraBodyChildren: 0,
+      rootScrollRange: 0,
+      bodyScrollRange: 0,
+    });
+    expect(
+      await window.evaluate(() => {
+        globalThis.scrollTo(0, 200);
+        return globalThis.scrollY;
+      }),
+    ).toBe(0);
+
     await expect
       .poll(() =>
         messageRow.evaluate((element) => {
