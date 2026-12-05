@@ -22,7 +22,11 @@ interface ThreadTitleGeneratorDeps {
   readonly agentDir: string;
 }
 
-const MAX_THREAD_TITLE_LENGTH = 36;
+// Titles are stored verbatim and ellipsized by the UI when its container is too
+// narrow, so this cap only guards against a runaway model response. Cutting at a
+// fixed short width bakes the ellipsis into the session file, where a wider
+// window can never recover the text.
+const MAX_THREAD_TITLE_LENGTH = 120;
 const THREAD_TITLE_SYSTEM_PROMPT = [
   "You generate concise UI thread titles for a coding assistant.",
   "Return only the title text.",
@@ -139,15 +143,22 @@ function extractLastAssistantText(session: { messages: readonly unknown[] }): st
   return "";
 }
 
-function normalizeThreadTitle(title: string): string | null {
+export function normalizeThreadTitle(title: string): string | null {
   let normalized = title.replace(/\s+/g, " ").trim();
   if (!normalized) {
     return null;
   }
 
   normalized = normalized.replace(/^title\s*:\s*/i, "").trim();
-  normalized = stripWrappingQuotes(normalized);
-  normalized = normalized.replace(/[.?!,:;]+$/g, "").trim();
+  // Quotes and trailing punctuation can trail each other (`"Fix the race".`),
+  // so settle both until neither changes the value.
+  let previous = "";
+  while (normalized && normalized !== previous) {
+    previous = normalized;
+    normalized = stripWrappingQuotes(normalized)
+      .replace(/[.?!,:;]+$/g, "")
+      .trim();
+  }
   if (!normalized) {
     return null;
   }
