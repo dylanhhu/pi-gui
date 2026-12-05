@@ -409,7 +409,7 @@ function renderMermaidSvg(code: string, tokens: ThemeTokens): Promise<string> {
       htmlLabels: false,
       // The transcript shows its own fallback for a diagram it cannot parse. Mermaid's
       // error renderer is not used, and asking for it would draw into a temporary node
-      // it appends to <body> and then leaves behind on the parse-error path.
+      // it appends to the render host and then leaves behind on the parse-error path.
       suppressErrorRendering: true,
       theme: "base",
       themeVariables: {
@@ -425,16 +425,48 @@ function renderMermaidSvg(code: string, tokens: ThemeTokens): Promise<string> {
       },
     });
     const id = `pi-mermaid-${++renderSequence}`;
+    const host = createMermaidRenderHost();
     try {
-      const { svg } = await mermaid.render(id, code);
+      const { svg } = await mermaid.render(id, code, host);
       return DOMPurify.sanitize(svg);
     } finally {
-      // Mermaid renders through `#d<id>` in <body>. A stray node there sits in normal
-      // flow below the app and makes the whole window scrollable, so never keep one.
-      document.getElementById(`d${id}`)?.remove();
-      document.getElementById(id)?.remove();
+      // The host is the only place Mermaid can leave a node: a render that never reaches
+      // its own cleanup still goes away with it.
+      host.remove();
     }
   });
+}
+
+/**
+ * Host for one Mermaid render.
+ *
+ * Mermaid draws through a temporary node it appends to the container it is handed,
+ * defaulting to <body>. In <body> that node sits below the app in normal flow, so for the
+ * duration of a render the document is taller than the window: the window flashes a root
+ * scrollbar and the whole transcript shifts sideways, which reads as a glitch while
+ * scrolling a long thread whose rows mount their diagrams on demand.
+ *
+ * Rendering into a fixed, hidden host keeps the laid-out measurement tree Mermaid needs
+ * (visibility, not display) without contributing anything to document flow.
+ */
+function createMermaidRenderHost(): HTMLDivElement {
+  const host = document.createElement("div");
+  host.setAttribute("aria-hidden", "true");
+  host.setAttribute("data-testid", "mermaid-render-host");
+  host.style.cssText = [
+    "position: fixed",
+    "top: 0",
+    "left: 0",
+    // Match the width Mermaid would have measured against in <body>, so percentage-sized
+    // diagram internals lay out the same way. A hidden window can report no width at all;
+    // Mermaid still needs one to lay the diagram out against.
+    `width: ${Math.max(document.documentElement.clientWidth, 320)}px`,
+    "height: 0",
+    "overflow: hidden",
+    "visibility: hidden",
+  ].join(";");
+  document.body.append(host);
+  return host;
 }
 
 function loadMermaid(): Promise<MermaidModule> {

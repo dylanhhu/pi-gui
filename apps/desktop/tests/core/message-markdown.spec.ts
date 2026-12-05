@@ -356,3 +356,147 @@ test("keeps compact GFM tables content-sized and scrolls wide tables locally", a
     await secondRun.close();
   }
 });
+
+test("renders Mermaid diagrams without making the window scrollable", async () => {
+  test.setTimeout(90_000);
+  const userDataDir = await makeUserDataDir();
+  const workspacePath = await makeWorkspace("message-mermaid-scroll-workspace");
+  const firstRun = await launchDesktop(userDataDir, {
+    initialWorkspaces: [workspacePath],
+    testMode: "background",
+  });
+
+  let workspaceId = "";
+  let sessionId = "";
+  try {
+    const window = await firstRun.firstWindow();
+    await waitForWorkspaceByPath(window, workspacePath);
+    await createNamedThread(window, "Mermaid scroll thread");
+    const state = await getDesktopState(window);
+    workspaceId = state.selectedWorkspaceId;
+    sessionId = state.selectedSessionId;
+  } finally {
+    await firstRun.close();
+  }
+
+  // A thread long enough to virtualize the answer row out of the rendered window: scrolling
+  // back to it mounts a fresh diagram and starts a render mid-scroll.
+  const sessionFilePath = await sessionFilePathFromCatalog(userDataDir, { workspaceId, sessionId });
+  await appendMessagesToSessionFile(sessionFilePath, [
+    ...Array.from({ length: 24 }, (_, index) => [
+      { role: "user" as const, text: `Investigate step ${index}.` },
+      {
+        role: "assistant" as const,
+        text: `${"Checked the step and recorded what it changed. ".repeat(6)}(${index})`,
+      },
+    ]).flat(),
+    { role: "user", text: "Wrap up with the diagram." },
+    { role: "assistant", text: mermaidResponse },
+  ]);
+
+  const secondRun = await launchDesktop(userDataDir, { testMode: "background" });
+  try {
+    const window = await secondRun.firstWindow();
+    await waitForWorkspaceByPath(window, workspacePath);
+
+    const diagrams = window.getByTestId("mermaid-diagram");
+    await expect(diagrams).toHaveCount(3);
+    await expect(diagrams.nth(0)).toHaveAttribute("data-state", "ready", { timeout: 20_000 });
+
+    await window.evaluate(() => {
+      const pane = document.querySelector<HTMLDivElement>("[data-testid='timeline-pane']");
+      if (!pane) {
+        throw new Error("Timeline pane was unavailable");
+      }
+      pane.scrollTop = 0;
+      pane.dispatchEvent(new Event("scroll", { bubbles: true }));
+    });
+    await expect(diagrams).toHaveCount(0);
+
+    // Mermaid draws through a temporary node. While a render is in flight the document must
+    // stay exactly as tall and as wide as the window: a root scrollbar appearing for even one
+    // frame narrows the viewport and shifts the whole transcript sideways.
+    const observed = await window.evaluate(async () => {
+      const docEl = document.documentElement;
+      const column = document.querySelector<HTMLElement>(".timeline");
+      const pane = document.querySelector<HTMLDivElement>("[data-testid='timeline-pane']");
+      if (!column || !pane) {
+        throw new Error("Transcript was unavailable");
+      }
+      const columnLeft = Math.round(column.getBoundingClientRect().left * 10) / 10;
+      const record = {
+        renderObserved: false,
+        maxRootScrollbarWidth: 0,
+        maxRootOverflow: 0,
+        maxColumnShift: 0,
+      };
+      const observer = new MutationObserver((records) => {
+        for (const mutation of records) {
+          for (const node of mutation.addedNodes) {
+            const id = node instanceof Element ? node.id : "";
+            if (id.startsWith("pi-mermaid-") || id.startsWith("dpi-mermaid-")) {
+              record.renderObserved = true;
+            }
+          }
+        }
+      });
+      observer.observe(docEl, { childList: true, subtree: true });
+
+      let sampling = true;
+      const sample = () => {
+        if (!sampling) {
+          return;
+        }
+        record.maxRootScrollbarWidth = Math.max(
+          record.maxRootScrollbarWidth,
+          globalThis.innerWidth - docEl.clientWidth,
+        );
+        record.maxRootOverflow = Math.max(
+          record.maxRootOverflow,
+          docEl.scrollHeight - docEl.clientHeight,
+        );
+        const left = Math.round(column.getBoundingClientRect().left * 10) / 10;
+        record.maxColumnShift = Math.max(record.maxColumnShift, Math.abs(left - columnLeft));
+        globalThis.requestAnimationFrame(sample);
+      };
+      globalThis.requestAnimationFrame(sample);
+
+      pane.scrollTop = pane.scrollHeight;
+      pane.dispatchEvent(new Event("scroll", { bubbles: true }));
+
+      // Every diagram in the row renders through the shared queue, so wait for all of them
+      // to settle rather than for the first one.
+      const diagramNodes = () => [...document.querySelectorAll("[data-testid='mermaid-diagram']")];
+      const deadline = Date.now() + 20_000;
+      while (
+        Date.now() < deadline &&
+        (diagramNodes().length !== 3 ||
+          diagramNodes().some((diagram) => diagram.getAttribute("data-state") === "loading"))
+      ) {
+        await new Promise((resolve) => setTimeout(resolve, 16));
+      }
+      // A few frames past the last render, so a late scrollbar would still land in a sample.
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      sampling = false;
+      observer.disconnect();
+
+      return {
+        ...record,
+        readyDiagrams: diagramNodes().filter(
+          (diagram) => diagram.getAttribute("data-state") === "ready",
+        ).length,
+        leftoverRenderHosts: document.querySelectorAll("[data-testid='mermaid-render-host']")
+          .length,
+      };
+    });
+
+    expect(observed.renderObserved).toBe(true);
+    expect(observed.readyDiagrams).toBe(2);
+    expect(observed.maxRootScrollbarWidth).toBe(0);
+    expect(observed.maxRootOverflow).toBe(0);
+    expect(observed.maxColumnShift).toBe(0);
+    expect(observed.leftoverRenderHosts).toBe(0);
+  } finally {
+    await secondRun.close();
+  }
+});
