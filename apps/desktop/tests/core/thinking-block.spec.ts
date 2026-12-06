@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import type { SessionDriverEvent, SessionRef } from "@pi-gui/session-driver";
 import {
   createNamedThread,
@@ -74,6 +74,31 @@ function thinkingEvents(
     { type: "thinkingDelta", sessionRef: context.sessionRef, timestamp, runId, text },
     { type: "thinkingEnded", sessionRef: context.sessionRef, timestamp, runId, durationMs },
   ];
+}
+
+/**
+ * Every distinct header text the renderer paints over a sampling window, in paint order. The
+ * row is live for the whole window, so each entry is one redraw the reader would have seen.
+ */
+async function sampleThinkingLabel(label: Locator, durationMs: number): Promise<readonly string[]> {
+  return label.evaluate(async (element, ms) => {
+    const samples: string[] = [];
+    const record = (): void => {
+      const text = element.textContent?.trim() ?? "";
+      if (samples[samples.length - 1] !== text) {
+        samples.push(text);
+      }
+    };
+    record();
+    const observer = new MutationObserver(record);
+    observer.observe(element, { characterData: true, childList: true, subtree: true });
+    await new Promise((resolve) => {
+      setTimeout(resolve, ms);
+    });
+    observer.disconnect();
+    record();
+    return samples;
+  }, durationMs);
 }
 
 /** More rendered lines than the default three-line preview, so the body must be cut. */
@@ -262,6 +287,74 @@ test("a trace shorter than the preview is shown in full, with no fold marker", a
     expect(await body.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(
       false,
     );
+  } finally {
+    await harness.close();
+  }
+});
+
+test("a live header redraws at the cadence its precision needs", async () => {
+  test.setTimeout(120_000);
+  const userDataDir = await makeUserDataDir();
+  const agentDir = `${userDataDir}/agent`;
+  const workspacePath = await makeWorkspace("thinking-cadence-workspace");
+  await seedAgentDir(agentDir);
+  const harness = await launchDesktop(userDataDir, {
+    agentDir,
+    initialWorkspaces: [workspacePath],
+    testMode: "background",
+  });
+
+  try {
+    const window = await harness.firstWindow();
+    await createNamedThread(window, "Cadence reasoning");
+    const context = await selectedSession(window);
+    const runId = "thinking-run-5";
+    await emitTestSessionEvent(harness, running(context, runId));
+    await emitTestSessionEvents(
+      harness,
+      thinkingEvents(context, runId, "Counting the content files.", 1_400).filter(
+        (event) => event.type !== "thinkingEnded",
+      ),
+    );
+
+    const label = window.getByTestId("thinking-block").first().locator(".timeline-thinking__label");
+    await expect(label).toContainText("Thinking for");
+    // Milliseconds and tenths are only worth rendering if they are repainted as they change.
+    const fresh = await sampleThinkingLabel(label, 1_500);
+    expect(fresh.length).toBeGreaterThanOrEqual(6);
+    for (const text of fresh) {
+      expect(text).toMatch(/^Thinking for \d+(\.\d+)?(ms|s)$/);
+    }
+
+    // A row already reading in minutes has nothing to show between two whole seconds.
+    await createNamedThread(window, "Aged reasoning");
+    const aged = await selectedSession(window);
+    const agedRunId = "thinking-run-6";
+    await emitTestSessionEvent(harness, running(aged, agedRunId));
+    const startedLongAgo = new Date(Date.now() - 95_000).toISOString();
+    await emitTestSessionEvents(harness, [
+      {
+        type: "thinkingStarted",
+        sessionRef: aged.sessionRef,
+        timestamp: startedLongAgo,
+        runId: agedRunId,
+      },
+      {
+        type: "thinkingDelta",
+        sessionRef: aged.sessionRef,
+        timestamp: startedLongAgo,
+        runId: agedRunId,
+        text: "Still weighing it.",
+      },
+    ]);
+
+    const agedLabel = window
+      .getByTestId("thinking-block")
+      .first()
+      .locator(".timeline-thinking__label");
+    await expect(agedLabel).toHaveText(/^Thinking for \d+m/);
+    const settled = await sampleThinkingLabel(agedLabel, 2_500);
+    expect(settled.length).toBeLessThanOrEqual(3);
   } finally {
     await harness.close();
   }

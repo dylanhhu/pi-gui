@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import {
   elapsedSince,
   formatThinkingDuration,
+  thinkingTickMs,
 } from "../../src/features/conversation/thinking-format";
 import {
   DEFAULT_THINKING_PREFERENCES,
@@ -31,6 +32,22 @@ test("a long thought reads in minutes and hours", () => {
   expect(formatThinkingDuration(72_000)).toBe("1m 12s");
   expect(formatThinkingDuration(3_600_000)).toBe("1h");
   expect(formatThinkingDuration(3_780_000)).toBe("1h 3m");
+});
+
+test("the live redraw cadence follows the precision the header renders at", () => {
+  // Milliseconds and tenths need ten redraws a second to read as a running clock.
+  expect(thinkingTickMs(0)).toBe(100);
+  expect(thinkingTickMs(999)).toBe(100);
+  expect(thinkingTickMs(1_400)).toBe(100);
+  expect(thinkingTickMs(59_940)).toBe(100);
+  // The minute boundary is the formatter's, so the cadence changes where the text does.
+  expect(formatThinkingDuration(59_940)).toBe("59.9s");
+  expect(thinkingTickMs(59_960)).toBe(1_000);
+  expect(formatThinkingDuration(59_960)).toBe("1m");
+  expect(thinkingTickMs(72_000)).toBe(1_000);
+  expect(thinkingTickMs(3_780_000)).toBe(1_000);
+  // An unreadable duration has no precision to chase.
+  expect(thinkingTickMs(Number.NaN)).toBe(1_000);
 });
 
 test("elapsed time from an unreadable timestamp is zero, not NaN", () => {
