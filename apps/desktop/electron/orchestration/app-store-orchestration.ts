@@ -2429,6 +2429,9 @@ function transcriptText(message: TranscriptMessage): string {
       return message.detail ? `${message.label}: ${message.detail}` : message.label;
     case "summary":
       return message.metadata ? `${message.label}: ${message.metadata}` : message.label;
+    // A child's reasoning is not progress its parent needs; the reply that follows says it.
+    case "thinking":
+      return "";
     // A pin is extension state above the composer, not something the thread said.
     case "pin":
       return "";

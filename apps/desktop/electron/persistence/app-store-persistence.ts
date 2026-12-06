@@ -4,6 +4,7 @@ import type {
   ModelSettingsScopeMode,
   ComposerRunDelivery,
   NotificationPreferences,
+  ThinkingPreferences,
   OrchestrationEvidenceRecord,
   OrchestrationChildThread,
   OrchestrationChildTranscriptMessage,
@@ -44,6 +45,8 @@ export interface PersistedUiState {
   /** Flag values each thread's pi session started with, by session key. */
   readonly extensionFlagsBySession?: Record<string, ExtensionFlagValues>;
   readonly notificationPreferences?: Partial<NotificationPreferences>;
+  /** How the conversation draws reasoning rows: preview lines and whether they start closed. */
+  readonly thinkingPreferences?: Partial<ThinkingPreferences>;
   /** Names of pi-gui built-in extensions the user switched off. */
   readonly disabledBuiltinExtensions?: readonly string[];
   readonly integratedTerminalShell?: string;
@@ -113,6 +116,7 @@ export function decodePersistedUiState(parsed: unknown): LegacyPersistedUiState 
     extensionFlagsByWorkspace: toExtensionFlagRecords(candidate.extensionFlagsByWorkspace),
     extensionFlagsBySession: toExtensionFlagRecords(candidate.extensionFlagsBySession),
     notificationPreferences: toNotificationPreferences(candidate.notificationPreferences),
+    thinkingPreferences: toThinkingPreferences(candidate.thinkingPreferences),
     disabledBuiltinExtensions: toStringArray(candidate.disabledBuiltinExtensions),
     integratedTerminalShell:
       typeof candidate.integratedTerminalShell === "string"
@@ -222,6 +226,7 @@ function validateUiState(value: unknown): Record<string, unknown> {
       "extensionFlagsByWorkspace",
       "extensionFlagsBySession",
       "notificationPreferences",
+      "thinkingPreferences",
       "disabledBuiltinExtensions",
       "integratedTerminalShell",
       "lastViewedAtBySession",
@@ -255,6 +260,7 @@ function validateUiState(value: unknown): Record<string, unknown> {
   };
   const string = (v: unknown) => typeof v === "string";
   const boolean = (v: unknown) => typeof v === "boolean";
+  const number = (v: unknown) => typeof v === "number" && Number.isFinite(v);
   const strings = (v: unknown) => Array.isArray(v) && v.every(string);
   const stringRecord = (v: unknown) => {
     const r = objectRecord(v);
@@ -306,6 +312,12 @@ function validateUiState(value: unknown): Record<string, unknown> {
     );
     for (const key of ["backgroundCompletion", "backgroundFailure", "attentionNeeded"])
       optional(preferences, key, boolean, `notificationPreferences.${key}`);
+  }
+  if (root.thinkingPreferences !== undefined) {
+    const preferences = objectRecord(root.thinkingPreferences) ?? fail("thinkingPreferences");
+    knownKeys(preferences, ["previewLines", "collapsedByDefault"], "thinkingPreferences");
+    optional(preferences, "previewLines", number, "thinkingPreferences.previewLines");
+    optional(preferences, "collapsedByDefault", boolean, "thinkingPreferences.collapsedByDefault");
   }
   if (root.appGlobalModelSettings !== undefined) {
     const settings = objectRecord(root.appGlobalModelSettings) ?? fail("appGlobalModelSettings");
@@ -816,6 +828,23 @@ function toNotificationPreferences(value: unknown): Partial<NotificationPreferen
       : {}),
     ...(typeof candidate.attentionNeeded === "boolean"
       ? { attentionNeeded: candidate.attentionNeeded }
+      : {}),
+  };
+  return Object.keys(preferences).length > 0 ? preferences : undefined;
+}
+
+function toThinkingPreferences(value: unknown): Partial<ThinkingPreferences> | undefined {
+  const candidate = objectRecord(value);
+  if (!candidate) {
+    return undefined;
+  }
+  // The app normalizes the numbers; this only keeps fields of the wrong shape out of state.
+  const preferences = {
+    ...(typeof candidate.previewLines === "number" && Number.isFinite(candidate.previewLines)
+      ? { previewLines: candidate.previewLines }
+      : {}),
+    ...(typeof candidate.collapsedByDefault === "boolean"
+      ? { collapsedByDefault: candidate.collapsedByDefault }
       : {}),
   };
   return Object.keys(preferences).length > 0 ? preferences : undefined;

@@ -4,6 +4,7 @@ import type {
   SessionTranscriptMessage,
   SessionTranscriptPin,
   SessionTranscriptRole,
+  SessionTranscriptThinking,
 } from "@pi-gui/session-driver";
 import type { TurnChangeSummary } from "./review";
 
@@ -47,6 +48,7 @@ export interface TimelineSummary {
 
 export type TranscriptMessage =
   | SessionTranscriptMessage
+  | SessionTranscriptThinking
   | SessionTranscriptCustomMessage
   | SessionTranscriptCard
   | SessionTranscriptPin

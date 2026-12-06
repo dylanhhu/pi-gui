@@ -28,6 +28,9 @@ export type {
   SessionId,
   SessionMessageDeliveryMode,
   SessionMessageInput,
+  ThinkingDeltaEvent,
+  ThinkingEndedEvent,
+  ThinkingStartedEvent,
   SessionModelSelection,
   SessionOpenedEvent,
   SessionQueuedMessage,
@@ -84,6 +87,8 @@ export type {
   SessionTranscriptMessage,
   SessionTranscriptPin,
   SessionTranscriptRole,
+  SessionTranscriptThinking,
+  SessionTranscriptThinkingPart,
   SessionTranscriptToolCall,
 } from "./transcript.js";
 

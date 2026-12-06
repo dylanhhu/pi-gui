@@ -344,6 +344,16 @@ export function SecondarySurfaces({
     );
   };
 
+  const handleSetThinkingPreferences = (
+    preferences: Partial<DesktopAppState["thinkingPreferences"]>,
+  ) => {
+    void updateSnapshot(setSnapshot, () => api.setThinkingPreferences(preferences)).catch(
+      (error: unknown) => {
+        console.error("[renderer] setThinkingPreferences failed", error);
+      },
+    );
+  };
+
   const handleSetIntegratedTerminalShell = (shellPath: string) => {
     void updateSnapshot(setSnapshot, () => api.setIntegratedTerminalShell(shellPath)).catch(
       (error: unknown) => {
@@ -468,6 +478,7 @@ export function SecondarySurfaces({
           }
           section={settingsSection}
           notificationPreferences={snapshot.notificationPreferences}
+          thinkingPreferences={snapshot.thinkingPreferences}
           notificationPermissionStatus={notificationPermissionStatus}
           notificationPermissionPending={notificationPermissionPending}
           modelSettingsScopeMode={snapshot.modelSettingsScopeMode}
@@ -487,6 +498,7 @@ export function SecondarySurfaces({
           onSetComposerRunDelivery={handleSetComposerRunDelivery}
           onSetDefaultModel={handleSetDefaultModel}
           onSetNotificationPreferences={handleSetNotificationPreferences}
+          onSetThinkingPreferences={handleSetThinkingPreferences}
           onSetIntegratedTerminalShell={handleSetIntegratedTerminalShell}
           onRequestNotificationPermission={handleRequestNotificationPermission}
           onOpenSystemNotificationSettings={handleOpenSystemNotificationSettings}

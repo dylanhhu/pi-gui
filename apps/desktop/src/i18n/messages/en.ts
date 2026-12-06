@@ -184,6 +184,17 @@ export const en = {
   "settings.general.runDelivery.label": "Delivery while a run is in progress",
   "settings.general.runDelivery.followUp": "Queue",
   "settings.general.runDelivery.steer": "Steer",
+  "settings.general.groupThinking": "Thinking",
+  "settings.general.thinking.title": "Thinking rows",
+  "settings.general.thinking.description":
+    "Show the reasoning behind each reply as a preview, or as just a header.",
+  "settings.general.thinking.label": "How thinking rows open",
+  "settings.general.thinking.preview": "Preview",
+  "settings.general.thinking.collapsed": "Header only",
+  "settings.general.thinking.lines.title": "Preview lines",
+  "settings.general.thinking.lines.description":
+    "Rendered lines of thinking shown before a row is opened.",
+  "settings.general.thinking.lines.label": "Thinking preview lines",
   "settings.general.groupTerminal": "Terminal",
   "settings.general.shell.title": "Shell",
   "settings.general.shell.description":

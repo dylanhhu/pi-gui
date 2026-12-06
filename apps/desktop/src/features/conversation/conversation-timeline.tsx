@@ -11,6 +11,7 @@ import type {
   DisplayTimelineItem,
   TimelineTranscriptItem,
 } from "../../../contracts/timeline-types";
+import type { ThinkingPreferences } from "../../../contracts/desktop-state";
 import type { ScheduledTaskOrigin } from "../../../contracts/scheduled-tasks";
 import type { ExtensionToolLabels } from "../../../contracts/tool-labels";
 import { ExtensionToolLabelsContext } from "../extensions/extension-tool-labels";
@@ -55,6 +56,7 @@ interface ConversationTimelineProps {
   readonly workspacePath?: string;
   readonly annotations?: TranscriptAnnotations;
   readonly platform: NodeJS.Platform;
+  readonly thinkingPreferences: ThinkingPreferences;
 }
 const NO_MARKERS: readonly AnnotationMarker[] = [];
 export function ConversationTimeline({
@@ -75,6 +77,7 @@ export function ConversationTimeline({
   workspacePath,
   annotations,
   platform,
+  thinkingPreferences,
 }: ConversationTimelineProps) {
   const surfaceRef = useRef<HTMLDivElement | null>(null);
   const annotationSelection = useAnnotationSelection({
@@ -111,6 +114,26 @@ export function ConversationTimeline({
       transcript.filter((item) => item.kind === "tool").map((item) => item.callId),
     );
     setExpandedToolCallIds((current) => {
+      if ([...current].every((id) => available.has(id))) return current;
+      return new Set([...current].filter((id) => available.has(id)));
+    });
+  }, [transcript]);
+  const [expandedThinkingIds, setExpandedThinkingIds] = useState<Set<string>>(() => new Set());
+  const toggleThinking = useCallback(
+    (id: string) =>
+      setExpandedThinkingIds((current) => {
+        const next = new Set(current);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        return next;
+      }),
+    [],
+  );
+  useLayoutEffect(() => {
+    const available = new Set(
+      transcript.filter((item) => item.kind === "thinking").map((item) => item.id),
+    );
+    setExpandedThinkingIds((current) => {
       if ([...current].every((id) => available.has(id))) return current;
       return new Set([...current].filter((id) => available.has(id)));
     });
@@ -175,6 +198,9 @@ export function ConversationTimeline({
                     generation={viewport.layoutGeneration}
                     expandedToolCallIds={expandedToolCallIds}
                     onToggleToolCall={toggleToolCall}
+                    expandedThinkingIds={expandedThinkingIds}
+                    onToggleThinking={toggleThinking}
+                    thinkingPreferences={thinkingPreferences}
                     onViewFileInDiff={onViewFileInDiff}
                     onOpenTurnChange={onOpenTurnChange}
                     sourceMessageIndex={renderedMessageIndexById.get(item.id)}
@@ -286,6 +312,9 @@ interface MeasuredTimelineItemProps {
   readonly generation: number;
   readonly expandedToolCallIds: ReadonlySet<string>;
   readonly onToggleToolCall: (callId: string) => void;
+  readonly expandedThinkingIds: ReadonlySet<string>;
+  readonly onToggleThinking: (id: string) => void;
+  readonly thinkingPreferences: ThinkingPreferences;
   readonly onViewFileInDiff?: (path: string) => void;
   readonly onOpenTurnChange?: OpenTurnChange;
   readonly sourceMessageIndex?: number;
@@ -307,6 +336,9 @@ function MeasuredTimelineItemBase({
   generation,
   expandedToolCallIds,
   onToggleToolCall,
+  expandedThinkingIds,
+  onToggleThinking,
+  thinkingPreferences,
   onViewFileInDiff,
   onOpenTurnChange,
   sourceMessageIndex,
@@ -355,6 +387,9 @@ function MeasuredTimelineItemBase({
           item={item}
           expandedToolCallIds={expandedToolCallIds}
           onToggleToolCall={onToggleToolCall}
+          expandedThinkingIds={expandedThinkingIds}
+          onToggleThinking={onToggleThinking}
+          thinkingPreferences={thinkingPreferences}
           onViewFileInDiff={onViewFileInDiff}
           onOpenTurnChange={onOpenTurnChange}
           sourceMessageIndex={sourceMessageIndex}
@@ -446,6 +481,9 @@ function areMeasuredTimelineItemPropsEqual(
     prev.onHeightChange === next.onHeightChange &&
     prev.expandedToolCallIds === next.expandedToolCallIds &&
     prev.onToggleToolCall === next.onToggleToolCall &&
+    prev.expandedThinkingIds === next.expandedThinkingIds &&
+    prev.onToggleThinking === next.onToggleThinking &&
+    prev.thinkingPreferences === next.thinkingPreferences &&
     prev.onViewFileInDiff === next.onViewFileInDiff &&
     prev.onOpenTurnChange === next.onOpenTurnChange &&
     prev.sourceMessageIndex === next.sourceMessageIndex &&

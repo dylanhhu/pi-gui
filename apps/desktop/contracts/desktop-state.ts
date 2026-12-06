@@ -70,6 +70,44 @@ export interface NotificationPreferences {
   readonly attentionNeeded: boolean;
 }
 
+/**
+ * How the transcript draws a thinking row before the user opens it. The preview is a count of
+ * rendered lines, not of source lines or blocks: markdown cuts where the last line ends.
+ */
+export interface ThinkingPreferences {
+  /** Rendered lines of reasoning shown while a row is closed. */
+  readonly previewLines: number;
+  /** Start every row at its header instead of showing the preview. */
+  readonly collapsedByDefault: boolean;
+}
+
+export const DEFAULT_THINKING_PREFERENCES: ThinkingPreferences = {
+  previewLines: 3,
+  collapsedByDefault: false,
+};
+export const MIN_THINKING_PREVIEW_LINES = 1;
+export const MAX_THINKING_PREVIEW_LINES = 20;
+
+/** A stored or requested preference set, clamped to what the timeline can draw. */
+export function normalizeThinkingPreferences(
+  preferences: Partial<ThinkingPreferences> | undefined,
+): ThinkingPreferences {
+  const lines = preferences?.previewLines;
+  return {
+    previewLines:
+      typeof lines === "number" && Number.isFinite(lines)
+        ? Math.min(
+            MAX_THINKING_PREVIEW_LINES,
+            Math.max(MIN_THINKING_PREVIEW_LINES, Math.round(lines)),
+          )
+        : DEFAULT_THINKING_PREFERENCES.previewLines,
+    collapsedByDefault:
+      typeof preferences?.collapsedByDefault === "boolean"
+        ? preferences.collapsedByDefault
+        : DEFAULT_THINKING_PREFERENCES.collapsedByDefault,
+  };
+}
+
 export interface ComposerImageAttachment {
   readonly id: string;
   readonly kind: "image";
@@ -506,6 +544,7 @@ export interface DesktopAppState {
   readonly childThreadLinks: readonly ChildThreadLink[];
   readonly scheduledTasks: readonly ScheduledTaskRecord[];
   readonly notificationPreferences: NotificationPreferences;
+  readonly thinkingPreferences: ThinkingPreferences;
   readonly integratedTerminalShell: string;
   readonly lastViewedAtBySession: Readonly<Record<string, string>>;
   readonly lastInteractedAtBySession: Readonly<Record<string, string>>;
@@ -565,6 +604,7 @@ export function createEmptyDesktopAppState(): DesktopAppState {
       backgroundFailure: true,
       attentionNeeded: true,
     },
+    thinkingPreferences: DEFAULT_THINKING_PREFERENCES,
     integratedTerminalShell: "",
     lastViewedAtBySession: {},
     lastInteractedAtBySession: {},

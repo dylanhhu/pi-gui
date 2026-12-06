@@ -72,6 +72,7 @@ import type {
   SessionExtensionUiUpdate,
   StartThreadInput,
   ThemePresetId,
+  ThinkingPreferences,
   ThreadGrouping,
   WorkspaceSessionTarget,
   CreateScheduledTaskInput,
@@ -451,6 +452,8 @@ contextBridge.exposeInMainWorld("piApp", {
       desktopIpc.setNotificationPreferences,
       preferences,
     ) as Promise<DesktopAppState>,
+  setThinkingPreferences: (preferences: Partial<ThinkingPreferences>) =>
+    ipcRenderer.invoke(desktopIpc.setThinkingPreferences, preferences) as Promise<DesktopAppState>,
   setIntegratedTerminalShell: (shellPath: string) =>
     ipcRenderer.invoke(
       desktopIpc.setIntegratedTerminalShell,

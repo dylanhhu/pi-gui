@@ -77,6 +77,7 @@ test("a live extension tool call uses its label and counts as a tool, not a file
   const labels = new Map([["github_read", "Read GitHub issue or PR"]]);
   const state: Parameters<typeof applyTimelineEvent>[2] = {
     activeAssistantMessageBySession: new Map(),
+    activeThinkingBySession: new Map(),
     pendingAssistantMessageBySession: new Map(),
     extensionToolLabels: () => labels,
     runningSinceBySession: new Map(),

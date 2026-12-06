@@ -65,12 +65,14 @@ import {
   type StartupDiagnostic,
   type ThemeMode,
   type ThemePresetId,
+  type ThinkingPreferences,
   type ThreadGrouping,
   type TranscriptMessage,
   type WorkspaceRecord,
   type WorkspaceSessionTarget,
   isThemeMode,
   isThemePresetId,
+  normalizeThinkingPreferences,
   type CreateScheduledTaskInput,
   type ScheduledTaskRecord,
   type UpdateScheduledTaskInput,
@@ -1451,6 +1453,30 @@ export class DesktopAppStore {
     return this.emit();
   }
 
+  async setThinkingPreferences(
+    preferences: Partial<ThinkingPreferences>,
+  ): Promise<DesktopAppState> {
+    await this.initialize();
+    const thinkingPreferences = normalizeThinkingPreferences({
+      ...this.state.thinkingPreferences,
+      ...preferences,
+    });
+    if (
+      thinkingPreferences.previewLines === this.state.thinkingPreferences.previewLines &&
+      thinkingPreferences.collapsedByDefault === this.state.thinkingPreferences.collapsedByDefault
+    ) {
+      return structuredClone(this.state);
+    }
+    this.state = {
+      ...this.state,
+      thinkingPreferences,
+      lastError: undefined,
+      revision: this.state.revision + 1,
+    };
+    await this.persistUiState();
+    return this.emit();
+  }
+
   async setIntegratedTerminalShell(integratedTerminalShell: string): Promise<DesktopAppState> {
     await this.initialize();
     const normalizedShell = integratedTerminalShell.trim();
@@ -2284,6 +2310,10 @@ export class DesktopAppStore {
         ...this.state.notificationPreferences,
         ...persisted.notificationPreferences,
       },
+      thinkingPreferences: normalizeThinkingPreferences({
+        ...this.state.thinkingPreferences,
+        ...persisted.thinkingPreferences,
+      }),
       integratedTerminalShell:
         persisted.integratedTerminalShell ?? this.state.integratedTerminalShell,
       lastViewedAtBySession: persisted.lastViewedAtBySession ?? {},
@@ -3579,6 +3609,7 @@ export class DesktopAppStore {
         runningSinceBySession: this.sessionState.runningSinceBySession,
         activeAssistantMessageBySession: this.sessionState.activeAssistantMessageBySession,
         pendingAssistantMessageBySession: this.sessionState.pendingAssistantMessageBySession,
+        activeThinkingBySession: this.sessionState.activeThinkingBySession,
         extensionToolLabels: (ref) =>
           extensionToolLabels(this.runtimeByWorkspace.get(ref.workspaceId)),
       });
@@ -4137,6 +4168,7 @@ export class DesktopAppStore {
       extensionFlagsByWorkspace: mapToRecord(this.extensionFlagsByWorkspace),
       extensionFlagsBySession: mapToRecord(this.sessionState.extensionFlagsBySession),
       notificationPreferences: this.state.notificationPreferences,
+      thinkingPreferences: this.state.thinkingPreferences,
       disabledBuiltinExtensions:
         this.disabledBuiltinExtensions.size > 0
           ? [...this.disabledBuiltinExtensions].sort()

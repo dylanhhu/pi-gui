@@ -426,21 +426,18 @@ export function ModelIcon() {
   );
 }
 
+/**
+ * Reasoning: a single four-point sparkle. A drawn brain or bulb turns to mush at the size a
+ * tool-like glyph gets in the transcript; a filled sparkle keeps its shape and reads as a
+ * mark for generated thought rather than a picture of one. The tips sit symmetrically about
+ * the centre so it lines up with the other row glyphs.
+ */
 export function ReasoningIcon() {
   return (
     <Icon>
       <path
-        d="M7.2 6.1a2.6 2.6 0 1 1 2.6 2.6v1.05M12.35 6.35a2.2 2.2 0 1 1-2.2-2.2"
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth="1.35"
-      />
-      <path
-        d="M7.2 13.6h5.6M8.2 16h3.6"
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeWidth="1.35"
+        d="M10 3.4Q11.6 8.4 16.6 10Q11.6 11.6 10 16.6Q8.4 11.6 3.4 10Q8.4 8.4 10 3.4Z"
+        fill="currentColor"
       />
     </Icon>
   );

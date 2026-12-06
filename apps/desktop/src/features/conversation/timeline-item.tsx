@@ -1,8 +1,12 @@
-import { useMemo, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { CSSProperties } from "react";
 import type {
   SessionTranscriptCustomMessage,
   SessionTranscriptMessage,
+  SessionTranscriptThinking,
 } from "@pi-gui/session-driver";
+import type { ThinkingPreferences } from "../../../contracts/desktop-state";
+import { DEFAULT_THINKING_PREFERENCES } from "../../../contracts/desktop-state";
 import type {
   DisplayTimelineItem,
   TimelineActivity,
@@ -16,6 +20,7 @@ import { parseCrossProjectMessage } from "../../../contracts/thread-message";
 import { extensionToolRowLabel } from "../../../contracts/tool-labels";
 import { useExtensionToolLabel } from "../extensions/extension-tool-labels";
 import { useRunningLabel } from "./hooks/use-running-label";
+import { useThinkingHeader } from "./hooks/use-thinking-header";
 import {
   AnnotationMarkers,
   type AnnotationMarker,
@@ -36,6 +41,7 @@ import {
   DiffIcon,
   FileIcon,
   ForkIcon,
+  ReasoningIcon,
   SparkIcon,
   TerminalIcon,
 } from "../../ui/icons";
@@ -55,6 +61,9 @@ export function TimelineItem({
   onExtensionAction,
   annotationMarkers,
   onOpenAnnotation,
+  thinkingPreferences,
+  expandedThinkingIds,
+  onToggleThinking,
 }: {
   readonly item: DisplayTimelineItem;
   readonly expandedToolCallIds?: ReadonlySet<string>;
@@ -69,12 +78,26 @@ export function TimelineItem({
   readonly onExtensionAction?: RunExtensionAction;
   readonly annotationMarkers?: readonly AnnotationMarker[];
   readonly onOpenAnnotation?: OpenAnnotation;
+  readonly thinkingPreferences?: ThinkingPreferences;
+  readonly expandedThinkingIds?: ReadonlySet<string>;
+  readonly onToggleThinking?: (id: string) => void;
 }) {
   switch (item.kind) {
     case "turn-marker":
       return <TimelineTurnMarkerItem item={item} />;
     case "working":
       return <TimelineWorkingItem item={item} />;
+    case "thinking":
+      return (
+        <TimelineThinkingItem
+          item={item}
+          expanded={expandedThinkingIds?.has(item.id) ?? false}
+          onToggle={onToggleThinking}
+          preferences={thinkingPreferences ?? DEFAULT_THINKING_PREFERENCES}
+          workspacePath={workspacePath}
+          onOpenWorkspaceFileLine={onOpenWorkspaceFileLine}
+        />
+      );
     case "turn-changes":
       return <TurnChangesCard turn={item.turn} onOpen={onOpenTurnChange} />;
     case "message":
@@ -507,6 +530,128 @@ function TimelineWorkingItem({ item }: { readonly item: TimelineWorkingIndicator
     <div className="timeline-working" data-testid="timeline-working">
       <span className="timeline-working__label">{label}</span>
     </div>
+  );
+}
+
+/**
+ * The reasoning behind one reply, closed to a preview until the reader asks for all of it.
+ * The header reports how long the model thought; a duration nobody observed (a reopened
+ * thread) is simply absent, never estimated. A provider that redacted its reasoning leaves a
+ * placeholder in place of that stretch, so the gap stays visible instead of reading as text.
+ */
+function TimelineThinkingItem({
+  item,
+  expanded,
+  onToggle,
+  preferences,
+  workspacePath,
+  onOpenWorkspaceFileLine,
+}: {
+  readonly item: SessionTranscriptThinking;
+  readonly expanded: boolean;
+  readonly onToggle?: (id: string) => void;
+  readonly preferences: ThinkingPreferences;
+  readonly workspacePath?: string;
+  readonly onOpenWorkspaceFileLine?: (target: WorkspaceFileLine) => void;
+}) {
+  const header = useThinkingHeader(item);
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+  const contentRef = useRef<HTMLDivElement | null>(null);
+  const [folded, setFolded] = useState(false);
+  // A closed row shows a fixed number of rendered lines; with previews turned off it keeps
+  // only its header. Either way a click on the block opens it in place.
+  const preview = !expanded && !preferences.collapsedByDefault;
+
+  useLayoutEffect(() => {
+    // The fade marks a fold, so it may only appear when the body actually overflows: a trace
+    // shorter than the clamp is already fully visible and must not be ghosted.
+    const body = bodyRef.current;
+    const content = contentRef.current;
+    if (!preview || !body || !content) {
+      setFolded(false);
+      return undefined;
+    }
+
+    const measure = () => {
+      setFolded(content.scrollHeight > body.clientHeight + 1);
+    };
+    measure();
+    // A streaming trace grows without changing the clamped body, so measure its content box.
+    const observer = new ResizeObserver(measure);
+    observer.observe(content);
+    observer.observe(body);
+    return () => {
+      observer.disconnect();
+    };
+  }, [preview, item]);
+
+  return (
+    <article
+      className={`timeline-thinking${expanded ? " timeline-thinking--expanded" : ""}`}
+      data-expanded={expanded ? "true" : "false"}
+      data-streaming={item.streaming ? "true" : "false"}
+      data-testid="thinking-block"
+      onClick={() => {
+        if (!expanded) onToggle?.(item.id);
+      }}
+    >
+      <div className="timeline-thinking__header-row">
+        {/* Same glyph slot as a tool row, so the carets line up down the transcript. */}
+        <span aria-hidden="true" className="timeline-thinking__glyph">
+          <ReasoningIcon />
+        </span>
+        <button
+          aria-expanded={expanded}
+          className="timeline-thinking__header"
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation();
+            onToggle?.(item.id);
+          }}
+        >
+          <span
+            className={`timeline-thinking__chevron${
+              expanded ? " timeline-thinking__chevron--expanded" : ""
+            }`}
+          >
+            <ChevronRightIcon />
+          </span>
+          <span className="timeline-thinking__label">{header}</span>
+        </button>
+      </div>
+      {expanded || !preferences.collapsedByDefault ? (
+        <div
+          className={`timeline-thinking__body${
+            preview ? " timeline-thinking__body--clamped" : ""
+          }${folded ? " timeline-thinking__body--folded" : ""}`}
+          data-folded={folded ? "true" : "false"}
+          data-testid="thinking-body"
+          ref={bodyRef}
+          style={
+            preview
+              ? ({ "--thinking-preview-lines": preferences.previewLines } as CSSProperties)
+              : undefined
+          }
+        >
+          <div className="timeline-thinking__content" ref={contentRef}>
+            {item.parts.map((part, index) =>
+              part.kind === "redacted" ? (
+                <p className="timeline-thinking__redacted" key={`redacted:${index}`}>
+                  Reasoning hidden by the provider
+                </p>
+              ) : (
+                <MessageMarkdown
+                  key={`text:${index}`}
+                  text={part.text}
+                  workspacePath={workspacePath}
+                  onOpenWorkspaceFileLine={onOpenWorkspaceFileLine}
+                />
+              ),
+            )}
+          </div>
+        </div>
+      ) : null}
+    </article>
   );
 }
 

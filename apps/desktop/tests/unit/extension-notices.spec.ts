@@ -56,6 +56,7 @@ test("only error notices add a transcript row", () => {
   const transcript = new Map<string, readonly TranscriptMessage[]>();
   const state: Parameters<typeof applyTimelineEvent>[2] = {
     activeAssistantMessageBySession: new Map(),
+    activeThinkingBySession: new Map(),
     pendingAssistantMessageBySession: new Map(),
     extensionToolLabels: () => new Map(),
     runningSinceBySession: new Map(),

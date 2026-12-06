@@ -31,6 +31,36 @@ export interface SessionTranscriptMessage {
   readonly sourceMessageId?: string;
 }
 
+/**
+ * One contiguous stretch of a thinking run. Adjacent readable stretches are joined; a
+ * redacted stretch stays discrete so the row can say the provider hid that reasoning
+ * instead of silently merging it into its neighbours.
+ */
+export type SessionTranscriptThinkingPart =
+  { readonly kind: "text"; readonly text: string } | { readonly kind: "redacted" };
+
+/**
+ * The reasoning behind one assistant message, drawn above that message's text.
+ *
+ * Providers emit reasoning before the answer and a tool call ends the message, so one row
+ * per entry is faithful: an agent loop's later reasoning arrives as a later entry. The row
+ * holds every thinking block of the entry in content order.
+ */
+export interface SessionTranscriptThinking {
+  readonly kind: "thinking";
+  /** `<message item id>:thinking`, so a live row and its reloaded form share one identity. */
+  readonly id: string;
+  readonly createdAt: string;
+  readonly parts: readonly SessionTranscriptThinkingPart[];
+  /**
+   * Measured wall time, summed over the entry's thinking runs. Absent when the duration was
+   * not observed (a reopened thread), never estimated: the header falls back to "Thought".
+   */
+  readonly durationMs?: number;
+  /** The live row is still growing; the header ticks instead of reporting a total. */
+  readonly streaming?: boolean;
+}
+
 export interface SessionTranscriptToolCall {
   readonly kind: "tool";
   readonly id: string;
@@ -118,6 +148,7 @@ export interface SessionTranscriptPin {
 
 export type SessionTranscriptItem =
   | SessionTranscriptMessage
+  | SessionTranscriptThinking
   | SessionTranscriptToolCall
   | SessionTranscriptCustomMessage
   | SessionTranscriptCard

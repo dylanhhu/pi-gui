@@ -46,6 +46,7 @@ import {
   expectNavigateSessionTreeOptions,
   expectNonEmptyString,
   expectNotificationPreferences,
+  expectThinkingPreferences,
   expectOptionalDeliverOptions,
   expectOptionalString,
   expectOptionalThinkingLevel,
@@ -164,6 +165,7 @@ type SettingsOwner = Pick<
   | "setMcpServerEnabled"
   | "setCodemodeAlwaysOn"
   | "setNotificationPreferences"
+  | "setThinkingPreferences"
   | "setIntegratedTerminalShell"
   | "setEnableTransparency"
   | "getSkillFilePath"
@@ -670,6 +672,11 @@ export function registerDesktopIpc({
   ipcMain.handle(desktopIpc.setNotificationPreferences, (event, rawPreferences: unknown) =>
     run(event, () =>
       owners.settings.setNotificationPreferences(expectNotificationPreferences(rawPreferences)),
+    ),
+  );
+  ipcMain.handle(desktopIpc.setThinkingPreferences, (event, rawPreferences: unknown) =>
+    run(event, () =>
+      owners.settings.setThinkingPreferences(expectThinkingPreferences(rawPreferences)),
     ),
   );
   ipcMain.handle(desktopIpc.setIntegratedTerminalShell, (event, rawShellPath: unknown) =>

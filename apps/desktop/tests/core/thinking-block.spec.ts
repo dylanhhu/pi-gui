@@ -1,0 +1,268 @@
+import { expect, test, type Page } from "@playwright/test";
+import type { SessionDriverEvent, SessionRef } from "@pi-gui/session-driver";
+import {
+  createNamedThread,
+  emitTestSessionEvent,
+  emitTestSessionEvents,
+  getDesktopState,
+  launchDesktop,
+  makeUserDataDir,
+  makeWorkspace,
+  seedAgentDir,
+  seedThinkingSessionFixture,
+  selectSession,
+  waitForSelectedSessionReady,
+} from "../helpers/electron-app";
+
+async function selectedSession(window: Page): Promise<{
+  readonly sessionRef: SessionRef;
+  readonly workspace: {
+    readonly workspaceId: string;
+    readonly path: string;
+    readonly displayName: string;
+  };
+  readonly title: string;
+}> {
+  const state = await getDesktopState(window);
+  const workspace = state.workspaces.find((entry) => entry.id === state.selectedWorkspaceId);
+  const session = workspace?.sessions.find((entry) => entry.id === state.selectedSessionId);
+  if (!workspace || !session) {
+    throw new Error("Expected a selected session for the thinking-block proof");
+  }
+  return {
+    sessionRef: { workspaceId: workspace.id, sessionId: session.id },
+    workspace: {
+      workspaceId: workspace.id,
+      path: workspace.path,
+      displayName: workspace.name,
+    },
+    title: session.title,
+  };
+}
+
+function running(
+  context: Awaited<ReturnType<typeof selectedSession>>,
+  runId: string,
+): SessionDriverEvent {
+  const timestamp = new Date().toISOString();
+  return {
+    type: "sessionUpdated",
+    sessionRef: context.sessionRef,
+    timestamp,
+    runId,
+    snapshot: {
+      ref: context.sessionRef,
+      workspace: context.workspace,
+      title: context.title,
+      status: "running",
+      updatedAt: timestamp,
+      preview: "Considering the question",
+      runningRunId: runId,
+    },
+  };
+}
+
+function thinkingEvents(
+  context: Awaited<ReturnType<typeof selectedSession>>,
+  runId: string,
+  text: string,
+  durationMs: number,
+): readonly SessionDriverEvent[] {
+  const timestamp = new Date().toISOString();
+  return [
+    { type: "thinkingStarted", sessionRef: context.sessionRef, timestamp, runId },
+    { type: "thinkingDelta", sessionRef: context.sessionRef, timestamp, runId, text },
+    { type: "thinkingEnded", sessionRef: context.sessionRef, timestamp, runId, durationMs },
+  ];
+}
+
+/** More rendered lines than the default three-line preview, so the body must be cut. */
+const LONG_REASONING = [
+  "The question asks for the number of content files in the workspace.",
+  "",
+  "First, list the top level of the repository and skip hidden directories, which hold tooling rather than content.",
+  "",
+  "Then count what remains, grouping by extension so the sum can be checked twice.",
+  "",
+  "Finally, report the count without listing every path.",
+].join("\n");
+
+test("reasoning streams into a preview row that opens in place", async () => {
+  test.setTimeout(60_000);
+  const userDataDir = await makeUserDataDir();
+  const agentDir = `${userDataDir}/agent`;
+  const workspacePath = await makeWorkspace("thinking-workspace");
+  await seedAgentDir(agentDir);
+  const harness = await launchDesktop(userDataDir, {
+    agentDir,
+    initialWorkspaces: [workspacePath],
+    testMode: "background",
+  });
+
+  try {
+    const window = await harness.firstWindow();
+    await createNamedThread(window, "Thinking session");
+    const context = await selectedSession(window);
+    const runId = "thinking-run-1";
+
+    await emitTestSessionEvent(harness, running(context, runId));
+    await emitTestSessionEvents(
+      harness,
+      thinkingEvents(context, runId, LONG_REASONING, 1_400).filter(
+        (event) => event.type !== "thinkingEnded",
+      ),
+    );
+
+    const block = window.getByTestId("thinking-block").first();
+    await expect(block).toBeVisible();
+    // While the model is still thinking the header ticks instead of reporting a total.
+    await expect(block).toHaveAttribute("data-streaming", "true");
+    await expect(block.locator(".timeline-thinking__label")).toHaveText(
+      /^Thinking for \d+(\.\d+)?(ms|s)$/,
+    );
+
+    await emitTestSessionEvent(harness, {
+      type: "thinkingEnded",
+      sessionRef: context.sessionRef,
+      timestamp: new Date().toISOString(),
+      runId,
+      durationMs: 1_400,
+    });
+    await expect(block).toHaveAttribute("data-streaming", "false");
+    // The duration measured while the row streamed is reported once it closes.
+    await expect(block.locator(".timeline-thinking__label")).toHaveText("Thought for 1.4s");
+
+    const body = block.getByTestId("thinking-body");
+    await expect(body).toHaveAttribute("data-folded", "true");
+    expect(await body.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(
+      true,
+    );
+    await block.click();
+    await expect(block).toHaveAttribute("data-expanded", "true");
+    await expect(block).toContainText("Finally, report the count without listing every path.");
+    expect(await body.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(
+      false,
+    );
+
+    await block.locator(".timeline-thinking__header").click();
+    await expect(block).toHaveAttribute("data-expanded", "false");
+  } finally {
+    await harness.close();
+  }
+});
+
+test("a reopened thread keeps the reasoning row but never invents its duration", async () => {
+  test.setTimeout(60_000);
+  const userDataDir = await makeUserDataDir();
+  const agentDir = `${userDataDir}/agent`;
+  const workspacePath = await makeWorkspace("thinking-reopen-workspace");
+  await seedAgentDir(agentDir);
+  const fixture = await seedThinkingSessionFixture(agentDir, workspacePath);
+  const harness = await launchDesktop(userDataDir, {
+    agentDir,
+    initialWorkspaces: [workspacePath],
+    testMode: "background",
+  });
+
+  try {
+    const window = await harness.firstWindow();
+    await selectSession(window, fixture.title);
+    await waitForSelectedSessionReady(window, fixture);
+
+    const block = window.getByTestId("thinking-block").first();
+    await expect(block).toBeVisible();
+    // Nothing measured this reasoning, so the header reports no time rather than a guess.
+    await expect(block.locator(".timeline-thinking__label")).toHaveText("Thought");
+
+    // A redacted stretch keeps its own placeholder instead of merging its neighbours.
+    const body = block.getByTestId("thinking-body");
+    await expect(body.locator(".timeline-thinking__redacted")).toHaveCount(1);
+    await expect(body.locator(".message__content")).toHaveCount(2);
+    await expect(body).toContainText("The fixture is read before it is written.");
+    await expect(body).toContainText("Reasoning hidden by the provider");
+    await expect(body).not.toContainText("[Reasoning redacted]");
+
+    // The reply itself keeps no trace of the reasoning.
+    await expect(window.getByTestId("transcript")).toContainText(
+      "The fixture is written after it is read.",
+    );
+  } finally {
+    await harness.close();
+  }
+});
+
+test("the reasoning row honours the collapsed-by-default setting", async () => {
+  test.setTimeout(60_000);
+  const userDataDir = await makeUserDataDir();
+  const agentDir = `${userDataDir}/agent`;
+  const workspacePath = await makeWorkspace("thinking-settings-workspace");
+  await seedAgentDir(agentDir);
+  const harness = await launchDesktop(userDataDir, {
+    agentDir,
+    initialWorkspaces: [workspacePath],
+    testMode: "background",
+  });
+
+  try {
+    const window = await harness.firstWindow();
+    await createNamedThread(window, "Collapsed reasoning");
+    await window.evaluate(async () => {
+      const app = globalThis.window.piApp;
+      if (!app) throw new Error("piApp IPC bridge is unavailable");
+      await app.setThinkingPreferences({ collapsedByDefault: true, previewLines: 5 });
+    });
+
+    const context = await selectedSession(window);
+    const runId = "thinking-run-3";
+    await emitTestSessionEvent(harness, running(context, runId));
+    await emitTestSessionEvents(
+      harness,
+      thinkingEvents(context, runId, "Only the header shows until the reader opens it.", 300),
+    );
+
+    const block = window.getByTestId("thinking-block").first();
+    await expect(block).toBeVisible();
+    await expect(block.getByTestId("thinking-body")).toHaveCount(0);
+
+    await block.click();
+    await expect(block.getByTestId("thinking-body")).toBeVisible();
+    await expect(block).toContainText("Only the header shows until the reader opens it.");
+  } finally {
+    await harness.close();
+  }
+});
+
+test("a trace shorter than the preview is shown in full, with no fold marker", async () => {
+  test.setTimeout(60_000);
+  const userDataDir = await makeUserDataDir();
+  const agentDir = `${userDataDir}/agent`;
+  const workspacePath = await makeWorkspace("thinking-short-workspace");
+  await seedAgentDir(agentDir);
+  const harness = await launchDesktop(userDataDir, {
+    agentDir,
+    initialWorkspaces: [workspacePath],
+    testMode: "background",
+  });
+
+  try {
+    const window = await harness.firstWindow();
+    await createNamedThread(window, "Short reasoning");
+    const context = await selectedSession(window);
+    const runId = "thinking-run-4";
+    await emitTestSessionEvent(harness, running(context, runId));
+    await emitTestSessionEvents(
+      harness,
+      thinkingEvents(context, runId, "One short line of reasoning.", 260),
+    );
+
+    const body = window.getByTestId("thinking-block").first().getByTestId("thinking-body");
+    await expect(body).toHaveAttribute("data-folded", "false");
+    // Nothing is hidden, so the fade must not dim the line the reader can see.
+    expect(await body.evaluate((element) => getComputedStyle(element).maskImage)).toBe("none");
+    expect(await body.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(
+      false,
+    );
+  } finally {
+    await harness.close();
+  }
+});

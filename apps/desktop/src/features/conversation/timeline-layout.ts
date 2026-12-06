@@ -1,4 +1,5 @@
 import type { ExtensionCard } from "@pi-gui/session-driver";
+import type { SessionTranscriptThinking } from "@pi-gui/session-driver";
 import type { DisplayTimelineItem } from "../../../contracts/timeline-types";
 
 export interface ReadingAnchor {
@@ -32,6 +33,10 @@ export function estimateRowHeight(item: DisplayTimelineItem, width: number): num
     }
     case "tool":
       return 52;
+    case "thinking":
+      // Guessed at the default three-line preview; a measurement replaces it on first paint,
+      // the same tolerance an expanded tool row already relies on.
+      return 46 + Math.min(textLines(thinkingText(item.parts), width), 3) * 22;
     case "summary":
       return item.presentation === "divider" ? 44 : 38;
     case "activity":
@@ -48,6 +53,14 @@ function textLines(text: string, width: number): number {
     .reduce((count, line) => count + Math.max(1, Math.ceil(line.length / charactersPerLine)), 0);
 }
 
+/** The reasoning text of a row, with a redacted stretch counted as the line it draws. */
+function thinkingText(parts: SessionTranscriptThinking["parts"]): string {
+  return parts
+    .map((part) => (part.kind === "text" ? part.text : "\u2026"))
+    .join("\n\n")
+    .trim();
+}
+
 function unhandledKind<T>(_item: never, fallback: T): T {
   return fallback;
 }
@@ -62,6 +75,13 @@ export function sameRowContent(a: DisplayTimelineItem, b: DisplayTimelineItem): 
   switch (a.kind) {
     case "message":
       return b.kind === a.kind && a.text === b.text && a.attachments === b.attachments;
+    case "thinking":
+      return (
+        b.kind === a.kind &&
+        a.streaming === b.streaming &&
+        a.durationMs === b.durationMs &&
+        thinkingText(a.parts) === thinkingText(b.parts)
+      );
     case "tool":
       return (
         b.kind === a.kind &&

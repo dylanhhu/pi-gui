@@ -1191,6 +1191,7 @@ export default function App() {
                     scheduledOrigins={scheduledOrigins}
                     annotations={transcriptAnnotations}
                     platform={api?.platform ?? "linux"}
+                    thinkingPreferences={snapshot.thinkingPreferences}
                   />
                 </div>
               </section>

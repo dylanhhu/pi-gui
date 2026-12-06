@@ -205,6 +205,24 @@ export interface AssistantDeltaEvent extends SessionEventBase {
   readonly text: string;
 }
 
+/** Pi opened a thinking block of the current assistant message. */
+export interface ThinkingStartedEvent extends SessionEventBase {
+  readonly type: "thinkingStarted";
+  /** The provider redacted this block: it has no readable text and emits no deltas. */
+  readonly redacted?: boolean;
+}
+
+export interface ThinkingDeltaEvent extends SessionEventBase {
+  readonly type: "thinkingDelta";
+  readonly text: string;
+}
+
+/** Pi closed a thinking block; `durationMs` is the wall time it took, measured by the driver. */
+export interface ThinkingEndedEvent extends SessionEventBase {
+  readonly type: "thinkingEnded";
+  readonly durationMs: number;
+}
+
 /** Finalizes one assistant message while the containing run may continue. */
 export interface AssistantMessageEndedEvent extends SessionEventBase {
   readonly type: "assistantMessageEnded";
@@ -378,6 +396,9 @@ export type SessionDriverEvent =
   | SessionOpenedEvent
   | SessionUpdatedEvent
   | AssistantDeltaEvent
+  | ThinkingStartedEvent
+  | ThinkingDeltaEvent
+  | ThinkingEndedEvent
   | AssistantMessageEndedEvent
   | AssistantMessagePersistedEvent
   | TranscriptItemAppendedEvent

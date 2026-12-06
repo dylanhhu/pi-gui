@@ -584,6 +584,22 @@ export function makeSummaryItem(
   };
 }
 
+/**
+ * A live reasoning row, opened by thinking_start. Its id is local: the session file projects
+ * the saved row under the message entry's id when the thread is reopened.
+ */
+export function makeThinkingItem(
+  createdAt: string,
+): Extract<TranscriptMessage, { kind: "thinking" }> {
+  return {
+    kind: "thinking",
+    id: randomUUID(),
+    createdAt,
+    parts: [],
+    streaming: true,
+  };
+}
+
 export function makeToolItem(
   callId: string,
   toolName: string,

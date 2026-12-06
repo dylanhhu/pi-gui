@@ -22,6 +22,7 @@ import {
   type StartThreadInput,
   type ThemeMode,
   type ThemePresetId,
+  type ThinkingPreferences,
   type ThreadGrouping,
   type ComposerRunDelivery,
   type WorkspaceSessionTarget,
@@ -100,6 +101,13 @@ function expectOptionalBoolean(value: unknown, name: string): boolean | undefine
 
 function expectOptionalNonEmptyString(value: unknown, name: string): string | undefined {
   return value === undefined ? undefined : expectNonEmptyString(value, name);
+}
+
+function expectNonNegativeInteger(value: unknown, name: string): number {
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) {
+    throw new TypeError(`${name} must be a non-negative integer`);
+  }
+  return value;
 }
 
 function expectOptionalNonNegativeInteger(value: unknown, name: string): number | undefined {
@@ -335,6 +343,27 @@ export function expectNotificationPreferences(value: unknown): Partial<Notificat
     if (Object.hasOwn(record, key)) {
       preferences = { ...preferences, [key]: expectBoolean(record[key], `preferences.${key}`) };
     }
+  }
+  return preferences;
+}
+
+export function expectThinkingPreferences(value: unknown): Partial<ThinkingPreferences> {
+  const record = expectRecord(value, "preferences");
+  let preferences: Partial<ThinkingPreferences> = {};
+  if (Object.hasOwn(record, "previewLines")) {
+    preferences = {
+      ...preferences,
+      previewLines: expectNonNegativeInteger(record.previewLines, "preferences.previewLines"),
+    };
+  }
+  if (Object.hasOwn(record, "collapsedByDefault")) {
+    preferences = {
+      ...preferences,
+      collapsedByDefault: expectBoolean(
+        record.collapsedByDefault,
+        "preferences.collapsedByDefault",
+      ),
+    };
   }
   return preferences;
 }

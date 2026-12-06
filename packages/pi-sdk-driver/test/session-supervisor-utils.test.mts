@@ -6,6 +6,7 @@ import {
   lastRunOutcome,
   sessionRunOutcome,
   messageText,
+  messageThinkingParts,
   persistedToolOutput,
   shouldPersistSnapshotForAgentEvent,
   transcriptFromMessages,
@@ -44,6 +45,76 @@ await test("messageText preserves Markdown newlines in array-shaped assistant co
   };
 
   assert.equal(messageText(message), markdownReport);
+});
+
+await test("thinking parts keep redacted reasoning visible instead of merging its neighbours", () => {
+  const message = {
+    role: "assistant",
+    content: [
+      { type: "thinking", thinking: "First thought." },
+      { type: "thinking", thinking: "  Still the first thought.  " },
+      { type: "thinking", thinking: "[Reasoning redacted]", redacted: true },
+      { type: "thinking", thinking: "Second thought." },
+      { type: "thinking", thinking: "[Reasoning redacted]", redacted: true },
+      { type: "text", text: "Answer." },
+    ],
+  };
+
+  assert.deepEqual(messageThinkingParts(message), [
+    { kind: "text", text: "First thought.\n\nStill the first thought." },
+    { kind: "redacted" },
+    { kind: "text", text: "Second thought." },
+    { kind: "redacted" },
+  ]);
+  // The placeholder text pi stores for a redacted block never reaches the row, and no
+  // reasoning ever contributes to the message text.
+  assert.equal(messageText(message), "Answer.");
+});
+
+await test("a transcript draws reasoning above the reply it produced", () => {
+  const transcript = transcriptFromMessages([
+    { role: "user", content: "Hello?", timestamp: 1_000 },
+    {
+      role: "assistant",
+      content: [
+        { type: "thinking", thinking: "Consider the question." },
+        { type: "text", text: "Hello." },
+      ],
+      stopReason: "stop",
+      timestamp: 2_000,
+    },
+  ]);
+
+  assert.deepEqual(
+    transcript.map((item) => item.kind),
+    ["message", "thinking", "message"],
+  );
+
+  const thinking = transcript[1];
+  assert.equal(thinking?.kind, "thinking");
+  if (thinking?.kind !== "thinking") return;
+  assert.equal(thinking.id, "assistant-1:thinking");
+  assert.equal(thinking.createdAt, new Date(2_000).toISOString());
+  assert.deepEqual(thinking.parts, [{ kind: "text", text: "Consider the question." }]);
+});
+
+await test("reasoning reaches the transcript even when the reply carries no text", () => {
+  const transcript = transcriptFromMessages([
+    {
+      role: "assistant",
+      content: [
+        { type: "thinking", thinking: "Read the file before answering." },
+        { type: "toolCall", id: "call-1", name: "read", arguments: { path: "a.ts" } },
+      ],
+      stopReason: "toolUse",
+      timestamp: 3_000,
+    },
+  ]);
+
+  assert.deepEqual(
+    transcript.map((item) => item.kind),
+    ["thinking", "tool"],
+  );
 });
 
 await test("only a requested SDK abort is cancellation; actual provider errors remain failures", () => {

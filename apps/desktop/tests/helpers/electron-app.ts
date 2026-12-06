@@ -881,6 +881,77 @@ export async function seedNamedTextSessionFixture(
   });
 }
 
+export async function seedThinkingSessionFixture(
+  agentDir: string,
+  workspacePath: string,
+): Promise<{
+  readonly sessionId: string;
+  readonly title: "Reasoning fixture session";
+}> {
+  const { SessionManager } = (await import("@earendil-works/pi-coding-agent")) as {
+    SessionManager: {
+      create(cwd: string): {
+        appendMessage(message: Record<string, unknown>): string;
+        appendSessionInfo(name: string): string;
+        getSessionId(): string;
+      };
+    };
+  };
+
+  return withAgentDirEnv(agentDir, async () => {
+    const sessionManager = SessionManager.create(workspacePath);
+    let timestamp = Date.now();
+    const nextTimestamp = () => {
+      timestamp += 1_000;
+      return timestamp;
+    };
+
+    sessionManager.appendMessage({
+      role: "user",
+      content: "Why does the suite fail on a fresh checkout?",
+      timestamp: nextTimestamp(),
+    });
+
+    sessionManager.appendMessage({
+      role: "assistant",
+      content: [
+        {
+          type: "thinking",
+          thinking: "First the failing test name, then the fixture it shares.",
+        },
+        {
+          type: "thinking",
+          thinking: "[Reasoning redacted]",
+          thinkingSignature: "opaque-redacted-payload",
+          redacted: true,
+        },
+        { type: "thinking", thinking: "The fixture is read before it is written." },
+        { type: "text", text: "The fixture is written after it is read." },
+      ],
+      api: "openai-responses",
+      provider: "openai",
+      model: "gpt-5.4",
+      usage: {
+        input: 0,
+        output: 0,
+        cacheRead: 0,
+        cacheWrite: 0,
+        totalTokens: 0,
+        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+      },
+      stopReason: "stop",
+      timestamp: nextTimestamp(),
+    });
+
+    sessionManager.appendSessionInfo("Reasoning fixture session");
+
+    return {
+      sessionId: sessionManager.getSessionId(),
+      title: "Reasoning fixture session",
+    };
+  });
+}
+
 export async function seedToolResultTreeSessionFixture(
   agentDir: string,
   workspacePath: string,

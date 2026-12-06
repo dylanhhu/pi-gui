@@ -2354,6 +2354,19 @@
   font-size: 12.5px;
 }
 
+/* A count, not a path or a name. */
+.settings-row .settings-text-input--number {
+  width: 72px;
+  text-align: center;
+}
+
+/* The value is typed or stepped with the keyboard, so the spinner only crowds the row. */
+.settings-row .settings-text-input--number::-webkit-inner-spin-button,
+.settings-row .settings-text-input--number::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
 .custom-endpoint-model-list__item {
   display: flex;
   flex: 1;

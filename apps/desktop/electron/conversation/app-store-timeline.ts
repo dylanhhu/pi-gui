@@ -2,6 +2,7 @@ import { isCardEntryItem, sessionKey } from "@pi-gui/session-driver";
 import type { SessionTranscriptItem, SessionTranscriptPin } from "@pi-gui/session-driver";
 import type { SessionDriverEvent, SessionQueuedMessage, SessionRef } from "@pi-gui/session-driver";
 import type { TranscriptMessage } from "../../contracts/desktop-state";
+import type { SessionTranscriptThinkingPart } from "@pi-gui/session-driver";
 import {
   extensionToolRowLabel,
   toolInputSummary,
@@ -12,6 +13,7 @@ import {
   formatElapsedDuration,
   makeActivityItem,
   makeSummaryItem,
+  makeThinkingItem,
   makeToolItem,
   makeTranscriptMessage,
   makeTranscriptMessageWithAttachments,
@@ -39,6 +41,8 @@ interface TimelineRuntimeState {
   readonly runningSinceBySession: Map<string, string>;
   readonly activeAssistantMessageBySession: Map<string, string>;
   readonly pendingAssistantMessageBySession: Map<string, string>;
+  /** The live thinking row of each session's current assistant message, while it has one. */
+  readonly activeThinkingBySession: Map<string, string>;
   /** Labels of the tools the session's folder extensions registered. */
   readonly extensionToolLabels: (sessionRef: SessionRef) => ExtensionToolLabels;
 }
@@ -159,12 +163,91 @@ export function clearActiveAssistantMessage(
   activeAssistantMessageBySession.delete(sessionKey(sessionRef));
 }
 
+/**
+ * Appends streamed reasoning to the session's live thinking row, opening the row on the first
+ * delta of a message whose provider emitted no start event it could observe.
+ */
+export function appendThinkingDelta(
+  transcriptCache: Map<string, readonly TranscriptMessage[]>,
+  activeThinkingBySession: Map<string, string>,
+  sessionRef: SessionRef,
+  text: string,
+  timestamp: string,
+): void {
+  const key = sessionKey(sessionRef);
+  const transcript = [...(transcriptCache.get(key) ?? [])];
+  let activeId = activeThinkingBySession.get(key);
+
+  if (!activeId) {
+    const item = makeThinkingItem(timestamp);
+    transcript.push(item);
+    activeId = item.id;
+    activeThinkingBySession.set(key, activeId);
+  }
+
+  const index = transcript.findIndex((item) => item.id === activeId);
+  const current = index >= 0 ? transcript[index] : undefined;
+  if (current?.kind === "thinking") {
+    transcript[index] = { ...current, parts: appendThinkingText(current.parts, text) };
+  }
+
+  transcriptCache.set(key, transcript);
+}
+
+/** Streamed reasoning extends the last readable part, never a redacted one. */
+function appendThinkingText(
+  parts: readonly SessionTranscriptThinkingPart[],
+  text: string,
+): readonly SessionTranscriptThinkingPart[] {
+  const last = parts[parts.length - 1];
+  if (last?.kind === "text") {
+    return [...parts.slice(0, -1), { kind: "text", text: `${last.text}${text}` }];
+  }
+  return [...parts, { kind: "text", text }];
+}
+
+/**
+ * The next block of the same message continues the same reasoning: pi's own renderer joins
+ * consecutive blocks with a blank line, and so does the saved message this row replaces.
+ */
+function endThinkingBlock(
+  parts: readonly SessionTranscriptThinkingPart[],
+): readonly SessionTranscriptThinkingPart[] {
+  const last = parts[parts.length - 1];
+  if (last?.kind !== "text") return parts;
+  return [...parts.slice(0, -1), { kind: "text", text: `${last.text}\n\n` }];
+}
+
+/** A redacted block is a gap in the reasoning, and adjacent gaps read as one. */
+function appendRedactedPart(
+  parts: readonly SessionTranscriptThinkingPart[],
+): readonly SessionTranscriptThinkingPart[] {
+  return parts[parts.length - 1]?.kind === "redacted" ? parts : [...parts, { kind: "redacted" }];
+}
+
+export function clearActiveThinking(
+  activeThinkingBySession: Map<string, string>,
+  sessionRef: SessionRef,
+): void {
+  activeThinkingBySession.delete(sessionKey(sessionRef));
+}
+
 export function applyTimelineEvent(
   transcriptCache: Map<string, readonly TranscriptMessage[]>,
   event: SessionDriverEvent,
   state: TimelineRuntimeState,
 ): void {
   if (event.type === "assistantDelta") {
+    return;
+  }
+  if (event.type === "thinkingDelta") {
+    appendThinkingDelta(
+      transcriptCache,
+      state.activeThinkingBySession,
+      event.sessionRef,
+      event.text,
+      event.timestamp,
+    );
     return;
   }
 
@@ -174,7 +257,51 @@ export function applyTimelineEvent(
   const currentMetrics = state.runMetricsBySession.get(key);
 
   switch (event.type) {
+    case "thinkingStarted": {
+      // Reasoning opens a fresh answer, so the previous reply's row stops growing here.
+      clearActiveAssistantMessage(state.activeAssistantMessageBySession, event.sessionRef);
+      const activeThinkingId = state.activeThinkingBySession.get(key);
+      const thinkingIndex = activeThinkingId
+        ? transcript.findIndex((item) => item.id === activeThinkingId)
+        : -1;
+      const openThinking = thinkingIndex >= 0 ? transcript[thinkingIndex] : undefined;
+      if (openThinking?.kind === "thinking") {
+        // A second block of the same message extends the row it already opened.
+        transcript[thinkingIndex] = {
+          ...openThinking,
+          streaming: true,
+          parts: event.redacted
+            ? appendRedactedPart(openThinking.parts)
+            : endThinkingBlock(openThinking.parts),
+        };
+        break;
+      }
+      const thinkingItem = makeThinkingItem(event.timestamp);
+      transcript.push(
+        event.redacted
+          ? { ...thinkingItem, parts: appendRedactedPart(thinkingItem.parts) }
+          : thinkingItem,
+      );
+      state.activeThinkingBySession.set(key, thinkingItem.id);
+      break;
+    }
+    case "thinkingEnded": {
+      const activeThinkingId = state.activeThinkingBySession.get(key);
+      const thinkingIndex = activeThinkingId
+        ? transcript.findIndex((item) => item.id === activeThinkingId)
+        : -1;
+      const openThinking = thinkingIndex >= 0 ? transcript[thinkingIndex] : undefined;
+      if (openThinking?.kind !== "thinking") break;
+      transcript[thinkingIndex] = {
+        ...openThinking,
+        durationMs: (openThinking.durationMs ?? 0) + event.durationMs,
+        streaming: false,
+      };
+      break;
+    }
     case "assistantMessageEnded": {
+      // Reasoning cannot follow the message it belongs to, so its row is complete.
+      clearActiveThinking(state.activeThinkingBySession, event.sessionRef);
       const activeId = state.activeAssistantMessageBySession.get(key);
       if (activeId) state.pendingAssistantMessageBySession.set(key, activeId);
       else state.pendingAssistantMessageBySession.delete(key);
@@ -218,6 +345,7 @@ export function applyTimelineEvent(
     case "queuedMessageStarted":
       state.pendingAssistantMessageBySession.delete(key);
       clearActiveAssistantMessage(state.activeAssistantMessageBySession, event.sessionRef);
+      clearActiveThinking(state.activeThinkingBySession, event.sessionRef);
       appendQueuedUserMessage(transcriptCache, event.sessionRef, event.message);
       return;
     case "toolStarted": {
@@ -277,6 +405,7 @@ export function applyTimelineEvent(
       break;
     case "runCompleted": {
       const metrics = currentMetrics;
+      settleThinkingRow(transcript, key, state);
       clearRunState(key, event.sessionRef, state);
       if (metrics) {
         const label = summaryLabel(metrics);
@@ -302,6 +431,7 @@ export function applyTimelineEvent(
         : undefined;
       const failureLabel = clearerRunFailureLabel(event.error.message, latestToolError);
       const failureDetail = event.error.code;
+      settleThinkingRow(transcript, key, state);
       clearRunState(key, event.sessionRef, state);
       transcript.push(
         makeActivityItem(failureLabel, {
@@ -313,6 +443,8 @@ export function applyTimelineEvent(
       break;
     }
     case "sessionClosed":
+      // A Stop can land while the model is still thinking: the row keeps the text it has.
+      settleThinkingRow(transcript, key, state);
       clearRunState(key, event.sessionRef, state);
       transcript.push(makeActivityItem("Stopped", { metadata: relativeDetail(event.timestamp) }));
       break;
@@ -422,8 +554,27 @@ function upsertToolRow(
   transcript.push(next);
 }
 
+/**
+ * A run that ends while its thinking row is still open leaves the text it has; the row stops
+ * ticking, so a Stop or an interrupted stream cannot leave a live header behind.
+ */
+function settleThinkingRow(
+  transcript: TranscriptMessage[],
+  key: string,
+  state: TimelineRuntimeState,
+): void {
+  const activeId = state.activeThinkingBySession.get(key);
+  if (!activeId) return;
+  const index = transcript.findIndex((item) => item.id === activeId);
+  const current = index >= 0 ? transcript[index] : undefined;
+  if (current?.kind === "thinking" && current.streaming) {
+    transcript[index] = { ...current, streaming: false };
+  }
+}
+
 function clearRunState(key: string, sessionRef: SessionRef, state: TimelineRuntimeState): void {
   clearActiveAssistantMessage(state.activeAssistantMessageBySession, sessionRef);
+  clearActiveThinking(state.activeThinkingBySession, sessionRef);
   state.pendingAssistantMessageBySession.delete(key);
   state.runningSinceBySession.delete(key);
   state.runMetricsBySession.delete(key);

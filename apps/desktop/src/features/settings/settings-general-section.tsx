@@ -1,6 +1,14 @@
 import { useEffect, useState } from "react";
 import type { RuntimeSnapshot } from "@pi-gui/session-driver/runtime-types";
-import type { ComposerRunDelivery, ModelSettingsScopeMode } from "../../../contracts/desktop-state";
+import type {
+  ComposerRunDelivery,
+  ModelSettingsScopeMode,
+  ThinkingPreferences,
+} from "../../../contracts/desktop-state";
+import {
+  MAX_THINKING_PREVIEW_LINES,
+  MIN_THINKING_PREVIEW_LINES,
+} from "../../../contracts/desktop-state";
 import { useTranslation } from "../../i18n";
 import { SettingsSegmented, SettingsSwitch } from "./settings-controls";
 import { SettingsGroup, SettingsRow } from "./settings-utils";
@@ -14,6 +22,8 @@ interface SettingsGeneralSectionProps {
   readonly onSetComposerRunDelivery: (delivery: ComposerRunDelivery) => void;
   readonly onSetIntegratedTerminalShell: (shellPath: string) => void;
   readonly onToggleSkillCommands: (enabled: boolean) => void;
+  readonly thinkingPreferences: ThinkingPreferences;
+  readonly onSetThinkingPreferences: (preferences: Partial<ThinkingPreferences>) => void;
 }
 
 export function SettingsGeneralSection({
@@ -25,9 +35,29 @@ export function SettingsGeneralSection({
   onSetComposerRunDelivery,
   onSetIntegratedTerminalShell,
   onToggleSkillCommands,
+  thinkingPreferences,
+  onSetThinkingPreferences,
 }: SettingsGeneralSectionProps) {
   const { t } = useTranslation();
   const [terminalShellDraft, setTerminalShellDraft] = useState(integratedTerminalShell);
+  const [previewLinesDraft, setPreviewLinesDraft] = useState(
+    String(thinkingPreferences.previewLines),
+  );
+
+  useEffect(() => {
+    setPreviewLinesDraft(String(thinkingPreferences.previewLines));
+  }, [thinkingPreferences.previewLines]);
+
+  const commitPreviewLinesDraft = () => {
+    const lines = Number.parseInt(previewLinesDraft, 10);
+    const clamped = Number.isFinite(lines)
+      ? Math.min(MAX_THINKING_PREVIEW_LINES, Math.max(MIN_THINKING_PREVIEW_LINES, lines))
+      : thinkingPreferences.previewLines;
+    setPreviewLinesDraft(String(clamped));
+    if (clamped !== thinkingPreferences.previewLines) {
+      onSetThinkingPreferences({ previewLines: clamped });
+    }
+  };
 
   useEffect(() => {
     setTerminalShellDraft(integratedTerminalShell);
@@ -81,6 +111,47 @@ export function SettingsGeneralSection({
             ]}
             value={composerRunDelivery}
             onChange={onSetComposerRunDelivery}
+          />
+        </SettingsRow>
+      </SettingsGroup>
+
+      <SettingsGroup title={t("settings.general.groupThinking")}>
+        <SettingsRow
+          title={t("settings.general.thinking.title")}
+          description={t("settings.general.thinking.description")}
+        >
+          <SettingsSegmented
+            label={t("settings.general.thinking.label")}
+            options={[
+              { value: "preview", label: t("settings.general.thinking.preview") },
+              { value: "collapsed", label: t("settings.general.thinking.collapsed") },
+            ]}
+            value={thinkingPreferences.collapsedByDefault ? "collapsed" : "preview"}
+            onChange={(value) =>
+              onSetThinkingPreferences({ collapsedByDefault: value === "collapsed" })
+            }
+          />
+        </SettingsRow>
+        <SettingsRow
+          title={t("settings.general.thinking.lines.title")}
+          description={t("settings.general.thinking.lines.description")}
+        >
+          <input
+            aria-label={t("settings.general.thinking.lines.label")}
+            className="settings-text-input settings-text-input--number"
+            disabled={thinkingPreferences.collapsedByDefault}
+            inputMode="numeric"
+            max={MAX_THINKING_PREVIEW_LINES}
+            min={MIN_THINKING_PREVIEW_LINES}
+            type="number"
+            value={previewLinesDraft}
+            onBlur={commitPreviewLinesDraft}
+            onChange={(event) => setPreviewLinesDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.currentTarget.blur();
+              }
+            }}
           />
         </SettingsRow>
       </SettingsGroup>

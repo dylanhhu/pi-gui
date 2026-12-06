@@ -87,6 +87,7 @@ test("a failed tool that returned only images names them in its detail", () => {
   const transcript = new Map<string, readonly TranscriptMessage[]>();
   const state: Parameters<typeof applyTimelineEvent>[2] = {
     activeAssistantMessageBySession: new Map(),
+    activeThinkingBySession: new Map(),
     pendingAssistantMessageBySession: new Map(),
     extensionToolLabels: () => new Map(),
     runningSinceBySession: new Map(),

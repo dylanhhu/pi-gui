@@ -7,6 +7,7 @@ import type {
   ComposerRunDelivery,
   ModelSettingsScopeMode,
   NotificationPreferences,
+  ThinkingPreferences,
   ThemePresetId,
   WorkspaceRecord,
 } from "../../../contracts/desktop-state";
@@ -35,6 +36,7 @@ interface SettingsViewProps {
   readonly headerAccessory?: ReactNode;
   readonly onSelectSection: (section: SettingsSection) => void;
   readonly notificationPreferences: NotificationPreferences;
+  readonly thinkingPreferences: ThinkingPreferences;
   readonly notificationPermissionStatus: DesktopNotificationPermissionStatus;
   readonly notificationPermissionPending: boolean;
   readonly modelSettingsScopeMode: ModelSettingsScopeMode;
@@ -58,6 +60,7 @@ interface SettingsViewProps {
   readonly onSaveCustomProvider: (config: CustomProviderConfig) => Promise<string | undefined>;
   readonly onDeleteCustomProvider: (providerId: string) => Promise<string | undefined>;
   readonly onSetNotificationPreferences: (preferences: Partial<NotificationPreferences>) => void;
+  readonly onSetThinkingPreferences: (preferences: Partial<ThinkingPreferences>) => void;
   readonly onSetIntegratedTerminalShell: (shellPath: string) => void;
   readonly onRequestNotificationPermission: () => void;
   readonly onOpenSystemNotificationSettings: () => void;
@@ -75,6 +78,7 @@ export function SettingsView({
   headerAccessory,
   onSelectSection,
   notificationPreferences,
+  thinkingPreferences,
   notificationPermissionStatus,
   notificationPermissionPending,
   modelSettingsScopeMode,
@@ -96,6 +100,7 @@ export function SettingsView({
   onSaveCustomProvider,
   onDeleteCustomProvider,
   onSetNotificationPreferences,
+  onSetThinkingPreferences,
   onSetIntegratedTerminalShell,
   onRequestNotificationPermission,
   onOpenSystemNotificationSettings,
@@ -163,6 +168,8 @@ export function SettingsView({
               modelSettingsScopeMode={modelSettingsScopeMode}
               composerRunDelivery={composerRunDelivery}
               integratedTerminalShell={integratedTerminalShell}
+              thinkingPreferences={thinkingPreferences}
+              onSetThinkingPreferences={onSetThinkingPreferences}
               onSetModelSettingsScopeMode={onSetModelSettingsScopeMode}
               onSetComposerRunDelivery={onSetComposerRunDelivery}
               onSetIntegratedTerminalShell={onSetIntegratedTerminalShell}

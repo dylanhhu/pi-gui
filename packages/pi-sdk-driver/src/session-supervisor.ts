@@ -280,6 +280,10 @@ interface ManagedSessionRecord {
   leasePath: string | undefined;
   /** mtime (epoch ms) of the JSONL last reconciled into the served transcript. */
   transcriptDiskMtimeMs: number | undefined;
+  /** When the open thinking run started, on a monotonic clock; undefined while none is open. */
+  thinkingRunStartedAt: number | undefined;
+  /** Wall time of the finished thinking runs of the current assistant message. */
+  thinkingRunMs: number;
   /** Custom message entries already sent as live transcript items. */
   appendedCustomEntryIds: Set<string>;
   /** A reload asked for while a turn or compaction ran; it runs once the session is idle. */
@@ -1853,6 +1857,8 @@ export class SessionSupervisor {
       usage: undefined,
       leasePath: undefined,
       transcriptDiskMtimeMs: undefined,
+      thinkingRunStartedAt: undefined,
+      thinkingRunMs: 0,
       appendedCustomEntryIds: new Set(),
       reloadPending: false,
       reloadInFlight: undefined,
@@ -2770,6 +2776,8 @@ export class SessionSupervisor {
         }
         record.runningRunId ??= crypto.randomUUID();
         record.pendingRunOutcome = undefined;
+        record.thinkingRunStartedAt = undefined;
+        record.thinkingRunMs = 0;
         this.markStoppedReply(record, undefined);
         record.runAwaitingSettle = true;
         record.status = "running";
@@ -2800,33 +2808,81 @@ export class SessionSupervisor {
           }
         }
         this.updatePreviewFromMessage(record, event.message);
+        if (event.type === "message_start" && event.message.role === "assistant") {
+          // Each response measures its own reasoning; a tool loop's next response starts over.
+          record.thinkingRunStartedAt = undefined;
+          record.thinkingRunMs = 0;
+        }
         if (event.type === "message_end" && event.message.role === "custom") {
           this.appendCustomMessageItem(record, event.message);
         }
         if (event.type === "message_end" && event.message.role === "assistant") {
+          record.thinkingRunStartedAt = undefined;
+          record.thinkingRunMs = 0;
           return toDriverEvents(
             { type: "assistantMessageEnded", sessionRef: record.ref, timestamp },
             record,
           );
         }
         return [sessionUpdatedEvent(record)];
-      case "message_update":
+      case "message_update": {
         this.updatePreviewFromMessage(record, event.message);
-        if (
-          event.message.role === "assistant" &&
-          event.assistantMessageEvent.type === "text_delta"
-        ) {
+        if (event.message.role !== "assistant") {
+          return [sessionUpdatedEvent(record)];
+        }
+
+        const update = event.assistantMessageEvent;
+        if (update.type === "thinking_start") {
+          record.thinkingRunStartedAt = performance.now();
+          // A redacted block is complete at start: pi fills it with a placeholder and emits
+          // no deltas, so the app draws its placeholder from this event alone.
+          const contentBlock = update.partial.content[update.contentIndex];
+          const redacted = contentBlock?.type === "thinking" && contentBlock.redacted === true;
+          return toDriverEvents(
+            {
+              type: "thinkingStarted" as const,
+              sessionRef: record.ref,
+              timestamp,
+              ...(redacted ? { redacted: true } : {}),
+            },
+            record,
+          );
+        }
+        if (update.type === "thinking_delta") {
+          return toDriverEvents(
+            {
+              type: "thinkingDelta" as const,
+              sessionRef: record.ref,
+              timestamp,
+              text: update.delta ?? "",
+            },
+            record,
+          );
+        }
+        if (update.type === "thinking_end") {
+          const startedAt = record.thinkingRunStartedAt;
+          record.thinkingRunStartedAt = undefined;
+          const durationMs =
+            startedAt === undefined ? 0 : Math.max(0, Math.round(performance.now() - startedAt));
+          record.thinkingRunMs += durationMs;
+          return toDriverEvents(
+            { type: "thinkingEnded" as const, sessionRef: record.ref, timestamp, durationMs },
+            record,
+          );
+        }
+        if (update.type === "text_delta") {
           return toDriverEvents(
             {
               type: "assistantDelta" as const,
               sessionRef: record.ref,
               timestamp,
-              text: event.assistantMessageEvent.delta ?? "",
+              text: update.delta ?? "",
             },
             record,
           );
         }
         return [sessionUpdatedEvent(record)];
+      }
       case "tool_execution_start":
         record.status = "running";
         return toDriverEvents(

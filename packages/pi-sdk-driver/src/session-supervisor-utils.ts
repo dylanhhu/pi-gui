@@ -21,6 +21,7 @@ import type {
   SessionTranscriptCustomMessage,
   SessionTranscriptItem,
   SessionTranscriptPin,
+  SessionTranscriptThinkingPart,
   SessionRunOutcome,
   SessionUsageSnapshot,
   WorkspaceRef,
@@ -424,12 +425,22 @@ function transcriptFromSources(
       continue;
     }
 
+    const itemId = typeof message.id === "string" ? message.id : `${role}-${index}`;
+    // The reasoning sits above the answer it produced. One row per entry holds every
+    // thinking block of that entry, including a block the provider redacted.
+    if (role === "assistant") {
+      const parts = messageThinkingParts(message);
+      if (parts.length > 0) {
+        transcript.push({ kind: "thinking", id: `${itemId}:thinking`, createdAt, parts });
+      }
+    }
+
     const text = messageText(message);
     const attachments = messageAttachments(message);
     if (text || attachments.length > 0) {
       transcript.push({
         kind: "message",
-        id: typeof message.id === "string" ? message.id : `${role}-${index}`,
+        id: itemId,
         ...(typeof message.id === "string" ? { sourceMessageId: message.id } : {}),
         role,
         text,
@@ -753,6 +764,49 @@ export function messageText(message: Record<string, unknown>): string {
   }
 
   return "";
+}
+
+/**
+ * The reasoning of one assistant message, in content order. Adjacent readable blocks join
+ * with a blank line; a redacted block stays its own part so the row can say the provider
+ * hid that reasoning rather than merging it into its neighbours. pi fills a redacted block
+ * with the literal text "[Reasoning redacted]", so the flag decides, never the text.
+ */
+export function messageThinkingParts(
+  message: Record<string, unknown>,
+): readonly SessionTranscriptThinkingPart[] {
+  const { content } = message;
+  if (!Array.isArray(content)) {
+    return [];
+  }
+
+  const parts: SessionTranscriptThinkingPart[] = [];
+  for (const part of content) {
+    if (!isRecord(part) || part.type !== "thinking") {
+      continue;
+    }
+
+    if (part.redacted === true) {
+      if (parts[parts.length - 1]?.kind !== "redacted") {
+        parts.push({ kind: "redacted" });
+      }
+      continue;
+    }
+
+    const text = typeof part.thinking === "string" ? part.thinking.trim() : "";
+    if (!text) {
+      continue;
+    }
+
+    const last = parts[parts.length - 1];
+    if (last?.kind === "text") {
+      parts[parts.length - 1] = { kind: "text", text: `${last.text}\n\n${text}` };
+    } else {
+      parts.push({ kind: "text", text });
+    }
+  }
+
+  return parts;
 }
 
 function messageAttachments(message: Record<string, unknown>) {

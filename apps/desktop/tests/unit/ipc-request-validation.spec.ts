@@ -19,6 +19,7 @@ import {
   expectThemeMode,
   expectThemePresetId,
   expectThinkingLevel,
+  expectThinkingPreferences,
 } from "../../electron/ipc/request-validation";
 
 test("IPC request validation returns a fresh trusted session target", () => {
@@ -168,6 +169,23 @@ test("notification checkbox patches validate only provided fields", () => {
     );
   }
   expect(expectNotificationPreferences({})).toEqual({});
+});
+
+test("reasoning preferences validate their types and leave omitted fields alone", () => {
+  expect(expectThinkingPreferences({ previewLines: 4 })).toEqual({ previewLines: 4 });
+  expect(expectThinkingPreferences({ collapsedByDefault: true })).toEqual({
+    collapsedByDefault: true,
+  });
+  expect(expectThinkingPreferences({})).toEqual({});
+  expect(() => expectThinkingPreferences({ previewLines: "4" })).toThrow(
+    "preferences.previewLines must be a non-negative integer",
+  );
+  expect(() => expectThinkingPreferences({ previewLines: Number.NaN })).toThrow(
+    "preferences.previewLines must be a non-negative integer",
+  );
+  expect(() => expectThinkingPreferences({ collapsedByDefault: "true" })).toThrow(
+    "preferences.collapsedByDefault must be a boolean",
+  );
 });
 
 test("IPC request validation rejects malformed scheduled tasks", () => {

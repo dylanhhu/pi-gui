@@ -85,6 +85,33 @@ test("extension flag defaults and per-thread flags round-trip through ui-state",
   expect(decoded.extensionFlagsBySession).toEqual({ "ws:sess": { plan: true } });
 });
 
+test("reasoning preview preferences survive a round trip and reject unusable values", async () => {
+  const path = join(await mkdtemp(join(tmpdir(), "ui-state-thinking-")), "ui-state.json");
+  // Older ui-state has no such field and must still decode.
+  await writeFile(path, JSON.stringify({ version: 19, composerDraft: "kept" }));
+  expect((await readPersistedUiState(path)).thinkingPreferences).toBeUndefined();
+
+  await writePersistedUiState(path, {
+    thinkingPreferences: { previewLines: 5, collapsedByDefault: true },
+  });
+  expect((await readPersistedUiState(path)).thinkingPreferences).toEqual({
+    previewLines: 5,
+    collapsedByDefault: true,
+  });
+
+  await writeFile(
+    path,
+    JSON.stringify({ version: 19, thinkingPreferences: { previewLines: "five" } }),
+  );
+  // The store refuses an unusable value instead of silently rewriting the file.
+  await expect(readPersistedUiState(path)).rejects.toThrow(/thinkingPreferences/);
+  await writeFile(
+    path,
+    JSON.stringify({ version: 19, thinkingPreferences: { previewLines: 4, extra: 1 } }),
+  );
+  await expect(readPersistedUiState(path)).rejects.toThrow(/unsupported field/);
+});
+
 test("reads ui-state without folded folders and writes the collapsed ids", async () => {
   const path = join(await mkdtemp(join(tmpdir(), "ui-state-collapsed-")), "ui-state.json");
   await writeFile(path, JSON.stringify({ version: 15, composerDraft: "kept" }));
