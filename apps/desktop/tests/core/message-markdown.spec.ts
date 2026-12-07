@@ -468,6 +468,48 @@ test("sizes table columns by content and wraps the prose column", async () => {
         unbreakableTokenScrollsLocally: true,
         transcriptHasNoHorizontalOverflow: true,
       });
+
+    // The fade affordance names the edges that still hide content, and only those edges
+    // carry a mask. Wrapping tables fit the measure now, so the fade belongs only to the
+    // table whose cell has no break opportunity and is allowed to scroll locally instead.
+    const fadeState = () =>
+      tableScrollers.evaluateAll((scrollers) =>
+        scrollers.map((scroller) => ({
+          edges: scroller.getAttribute("data-scroll-fade"),
+          masked: getComputedStyle(scroller).maskImage !== "none",
+        })),
+      );
+    const scrollUnbreakableTable = (fraction: number) =>
+      tableScrollers.nth(2).evaluate((scroller, ratio) => {
+        scroller.scrollLeft = Math.round((scroller.scrollWidth - scroller.clientWidth) * ratio);
+      }, fraction);
+
+    await expect.poll(fadeState).toEqual([
+      { edges: "none", masked: false },
+      { edges: "none", masked: false },
+      { edges: "end", masked: true },
+    ]);
+
+    await scrollUnbreakableTable(0.5);
+    await expect.poll(fadeState).toEqual([
+      { edges: "none", masked: false },
+      { edges: "none", masked: false },
+      { edges: "both", masked: true },
+    ]);
+
+    await scrollUnbreakableTable(1);
+    await expect.poll(fadeState).toEqual([
+      { edges: "none", masked: false },
+      { edges: "none", masked: false },
+      { edges: "start", masked: true },
+    ]);
+
+    await scrollUnbreakableTable(0);
+    await expect.poll(fadeState).toEqual([
+      { edges: "none", masked: false },
+      { edges: "none", masked: false },
+      { edges: "end", masked: true },
+    ]);
   } finally {
     await secondRun.close();
   }

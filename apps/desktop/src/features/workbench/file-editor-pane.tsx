@@ -4,6 +4,7 @@ import type { PiDesktopApi, WorkspaceFilePreview } from "../../../contracts/ipc"
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { CloseIcon, CopyIcon, WorktreeIcon } from "../../ui/icons";
+import { HorizontalScrollFade } from "../../ui/horizontal-scroll-fade";
 import { HighlightedLine } from "../../ui/highlighted-line";
 import { MAX_HIGHLIGHTED_LINES, extensionToLanguage } from "../../ui/syntax-highlight";
 import {
@@ -34,9 +35,9 @@ const FILE_MARKDOWN_COMPONENTS = {
     </a>
   ),
   table: ({ children }: { children?: ReactNode }) => (
-    <div className="message__table-scroll">
+    <HorizontalScrollFade className="message__table-scroll">
       <table>{children}</table>
-    </div>
+    </HorizontalScrollFade>
   ),
   img: ({ alt }: { alt?: string }) => (
     <span className="file-editor__blocked-image">{alt ? `[image: ${alt}]` : "[image]"}</span>

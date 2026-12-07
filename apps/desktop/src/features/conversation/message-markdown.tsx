@@ -9,6 +9,7 @@ import {
 } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { HorizontalScrollFade } from "../../ui/horizontal-scroll-fade";
 import { MermaidDiagram } from "./mermaid-diagram";
 import { isMermaidCodeClassName } from "./mermaid-sizing";
 import { remarkTableColumnHints } from "./table-column-hints";
@@ -70,9 +71,9 @@ function markdownComponents(
       );
     },
     table: ({ children }) => (
-      <div className="message__table-scroll">
+      <HorizontalScrollFade className="message__table-scroll">
         <table>{children}</table>
-      </div>
+      </HorizontalScrollFade>
     ),
     th: (props) => tableCell("th", props),
     td: (props) => tableCell("td", props),

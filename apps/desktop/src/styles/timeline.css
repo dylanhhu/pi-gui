@@ -1148,6 +1148,49 @@
   justify-self: start;
   overflow-x: auto;
   overscroll-behavior-inline: contain;
+  /* Narrow columns fade over their own width rather than washing out the last one. */
+  --message-table-fade: min(var(--space-7), 25%);
+}
+
+/* A clipped table fades on the edge that still hides content, so the cut reads as more
+   table instead of as a truncated one. A mask, not a gradient in the surface colour,
+   because the transcript sits on a translucent surface. The mask covers the scroller's
+   own scrollbar, which stays quiet: the thumb reaches an edge only when that edge's fade
+   is off. `data-scroll-fade` names the faded edges; see ui/scroll-fade.ts. */
+.message__table-scroll[data-scroll-fade="start"] {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--message-table-fade));
+  mask-image: linear-gradient(to right, transparent 0, #000 var(--message-table-fade));
+}
+
+.message__table-scroll[data-scroll-fade="end"] {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    #000 calc(100% - var(--message-table-fade)),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    #000 calc(100% - var(--message-table-fade)),
+    transparent 100%
+  );
+}
+
+/* Declared last because a single mask covers both edges: each state sets one gradient. */
+.message__table-scroll[data-scroll-fade="both"] {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 var(--message-table-fade),
+    #000 calc(100% - var(--message-table-fade)),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 var(--message-table-fade),
+    #000 calc(100% - var(--message-table-fade)),
+    transparent 100%
+  );
 }
 
 /* Table columns are sized by their widest unbreakable token (min-content), so the
