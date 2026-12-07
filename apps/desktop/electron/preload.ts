@@ -273,6 +273,8 @@ contextBridge.exposeInMainWorld("piApp", {
     ipcRenderer.invoke(desktopIpc.syncCurrentWorkspace) as Promise<DesktopAppState>,
   selectSession: (target: WorkspaceSessionTarget) =>
     ipcRenderer.invoke(desktopIpc.selectSession, target) as Promise<DesktopAppState>,
+  openThreadInNewWindow: (target: WorkspaceSessionTarget) =>
+    ipcRenderer.invoke(desktopIpc.openThreadInNewWindow, target) as Promise<void>,
   renameSession: (target: WorkspaceSessionTarget, title: string) =>
     ipcRenderer.invoke(desktopIpc.renameSession, target, title) as Promise<DesktopAppState>,
   archiveSession: (target: WorkspaceSessionTarget) =>

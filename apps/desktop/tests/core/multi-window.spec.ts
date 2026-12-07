@@ -94,6 +94,21 @@ async function openWindowViaShortcut(harness: DesktopHarness, source: Page): Pro
   return opened;
 }
 
+/** Opens the window a thread gesture just created, once its renderer is live. */
+async function waitForOpenedWindow(
+  harness: DesktopHarness,
+  existing: readonly Page[],
+): Promise<Page> {
+  await waitForWindowCount(harness, existing.length + 1);
+  const known = new Set(existing);
+  const opened = harness.electronApp.windows().find((candidate) => !known.has(candidate));
+  if (!opened) {
+    throw new Error("Expected the thread gesture to create another Electron window.");
+  }
+  await waitForPiApp(opened);
+  return opened;
+}
+
 async function expectSecondInstanceRestoresExistingWindow(
   harness: DesktopHarness,
   source: Page,
@@ -738,6 +753,67 @@ test("mirrors composer draft updates when the same thread is open twice", async 
     await expect
       .poll(async () => (await getDesktopState(firstWindow)).composerDraft)
       .toBe(sharedDraft);
+  } finally {
+    await harness.close();
+  }
+});
+
+test("opens a thread in a new window from the row menu, its mod-click and middle-click", async () => {
+  test.setTimeout(180_000);
+
+  const userDataDir = await makeUserDataDir();
+  const workspacePath = await makeWorkspace("multi-window-thread-gestures");
+  const harness = await launchDesktop(userDataDir, {
+    initialWorkspaces: [workspacePath],
+    testMode: "background",
+  });
+
+  try {
+    const workspaceName = basename(workspacePath);
+    const firstWindow = await harness.firstWindow();
+    await waitForWorkspaceByPath(firstWindow, workspacePath);
+    await createNamedThread(firstWindow, "Window keeper", { workspaceName });
+    await createNamedThread(firstWindow, "Window target", { workspaceName });
+    await selectSession(firstWindow, "Window keeper");
+    await expectSelected(firstWindow, workspacePath, "Window keeper");
+
+    // Right-clicking a row that is not the open thread opens it elsewhere and
+    // leaves this window on its own thread.
+    const firstTargetRow = firstWindow
+      .locator(".session-row", { hasText: "Window target" })
+      .first();
+    await firstTargetRow.click({ button: "right" });
+    await firstTargetRow
+      .getByRole("menu")
+      .getByRole("button", { name: "Open in new window" })
+      .click();
+    const secondWindow = await waitForOpenedWindow(harness, [firstWindow]);
+    await expectSelected(secondWindow, workspacePath, "Window target");
+    await expectSelected(firstWindow, workspacePath, "Window keeper");
+
+    // Command-click on macOS, Control-click elsewhere; the sender keeps its thread.
+    const secondKeeperRow = secondWindow
+      .locator(".session-row", { hasText: "Window keeper" })
+      .first();
+    await secondKeeperRow.click({
+      modifiers: [process.platform === "darwin" ? "Meta" : "Control"],
+    });
+    const thirdWindow = await waitForOpenedWindow(harness, [firstWindow, secondWindow]);
+    await expectSelected(thirdWindow, workspacePath, "Window keeper");
+    await expectSelected(secondWindow, workspacePath, "Window target");
+    await expectSelected(firstWindow, workspacePath, "Window keeper");
+
+    await thirdWindow.locator(".session-row", { hasText: "Window target" }).first().click({
+      button: "middle",
+    });
+    const fourthWindow = await waitForOpenedWindow(harness, [
+      firstWindow,
+      secondWindow,
+      thirdWindow,
+    ]);
+    await expectSelected(fourthWindow, workspacePath, "Window target");
+    await expectSelected(thirdWindow, workspacePath, "Window keeper");
+    await waitForWindowCount(harness, 4);
   } finally {
     await harness.close();
   }

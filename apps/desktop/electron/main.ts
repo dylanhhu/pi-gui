@@ -1243,6 +1243,21 @@ app
         getFileDiff,
         stageFile,
         relaunchApplication: requestApplicationRelaunch,
+        openThreadInNewWindow: (target) => {
+          const workspace = store
+            .snapshot()
+            .workspaces.find((entry) => entry.id === target.workspaceId);
+          if (!workspace?.sessions.some((session) => session.id === target.sessionId)) {
+            throw new Error(`Unknown thread: ${target.workspaceId}/${target.sessionId}`);
+          }
+          // The new window starts on that thread while the sender keeps its own
+          // selection, so both windows stay live views of the same store.
+          createAppWindow({
+            activeView: "threads",
+            selectedWorkspaceId: target.workspaceId,
+            selectedSessionId: target.sessionId,
+          });
+        },
       },
     });
 

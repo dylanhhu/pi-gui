@@ -130,6 +130,29 @@ export function MaximizeIcon() {
   );
 }
 
+/** A window frame with an arrow leaving it: open the target in its own window. */
+export function NewWindowIcon() {
+  return (
+    <Icon>
+      <path
+        d="M12.7 4.6H4.9c-.7 0-1.3.6-1.3 1.3v9c0 .7.6 1.3 1.3 1.3h9c.7 0 1.3-.6 1.3-1.3V8.3"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeWidth="1.45"
+      />
+      <path d="M4 7.9h6.6" stroke="currentColor" strokeLinecap="round" strokeWidth="1.3" />
+      <path
+        d="M13.4 3.4h3.6v3.6"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth="1.45"
+      />
+      <path d="m17 3.4-4.6 4.6" stroke="currentColor" strokeLinecap="round" strokeWidth="1.45" />
+    </Icon>
+  );
+}
+
 export function MinimizeIcon() {
   return (
     <Icon>

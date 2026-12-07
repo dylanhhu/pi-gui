@@ -86,6 +86,7 @@ test("right-click thread menu supports rename, archive/restore, mark read, and c
     const menu = row.getByRole("menu");
     expect(await menuItemTitles(menu)).toEqual([
       "Rename thread",
+      "Open in new window",
       "Pin thread",
       "Archive thread",
       "Mark as read",

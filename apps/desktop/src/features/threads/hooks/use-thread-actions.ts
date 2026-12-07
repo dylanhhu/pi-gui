@@ -55,6 +55,8 @@ export interface ThreadMenuState {
    * use. Running an action closes any open thread menu first.
    */
   readonly actionsFor: (subject: ThreadActionSubject) => readonly ThreadAction[];
+  /** Opens the thread in a window of its own, leaving this window's selection alone. */
+  readonly openInNewWindow: (subject: ThreadActionSubject) => void;
   readonly archive: (target: WorkspaceSessionTarget) => void;
   readonly restore: (target: WorkspaceSessionTarget) => void;
   readonly setPinned: (target: WorkspaceSessionTarget, pinned: boolean) => void;
@@ -117,6 +119,13 @@ export function useThreadActions({
     mutate((desktopApi) => desktopApi.unarchiveSession(target));
   const setPinned = (target: WorkspaceSessionTarget, pinned: boolean) =>
     mutate((desktopApi) => desktopApi.setSessionPinned(target, pinned));
+  const openInNewWindow = (subject: ThreadActionSubject) => {
+    if (!api) return;
+    // No draft flush: this window keeps its selection, so nothing is deselected.
+    void api.openThreadInNewWindow(targetFor(subject)).catch((error: unknown) => {
+      console.error("[renderer] openThreadInNewWindow failed", error);
+    });
+  };
 
   const platform = api?.platform ?? "linux";
   const handlers: ThreadActionHandlers = {
@@ -130,6 +139,7 @@ export function useThreadActions({
       setRenameDraft(subject.session.title);
     },
     setPinned: (subject, pinned) => setPinned(targetFor(subject), pinned),
+    openInNewWindow,
     archive: (subject) => archive(targetFor(subject)),
     restore: (subject) => restore(targetFor(subject)),
     markRead: (subject) => mutate((desktopApi) => desktopApi.markSessionRead(targetFor(subject))),
@@ -195,5 +205,6 @@ export function useThreadActions({
     archive,
     restore,
     setPinned,
+    openInNewWindow,
   };
 }

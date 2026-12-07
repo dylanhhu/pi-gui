@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type MouseEvent as ReactMouseEvent,
   type MutableRefObject,
 } from "react";
 import { createPortal } from "react-dom";
@@ -1627,6 +1628,28 @@ const ThreadSessionRow = forwardRef<HTMLDivElement, ThreadSessionRowProps>(
       !overlay &&
       threadMenu?.openMenu?.surface === "sidebar" &&
       threadMenu.openMenu.sessionId === thread.session.id;
+    // Mod-click and middle-click open the thread beside this window instead of
+    // replacing it, matching the browser gesture. Ctrl-click stays the
+    // context-menu click on macOS, so only Command opens a window there.
+    const openInNewWindow =
+      threadMenu && !overlay
+        ? () =>
+            threadMenu.openInNewWindow({
+              workspaceId: thread.workspaceId,
+              session: thread.session,
+            })
+        : undefined;
+    const openInNewWindowClick = (event: ReactMouseEvent) =>
+      Boolean(openInNewWindow) && (IS_MAC ? event.metaKey : event.ctrlKey);
+    const handleRowClick = (event: ReactMouseEvent) => {
+      if (dragging) return;
+      if (openInNewWindowClick(event)) {
+        event.preventDefault();
+        openInNewWindow?.();
+        return;
+      }
+      onSelect();
+    };
     const classes = [
       "session-row",
       children.length > 0 && !overlay ? "session-row--parent" : "",
@@ -1652,8 +1675,15 @@ const ThreadSessionRow = forwardRef<HTMLDivElement, ThreadSessionRowProps>(
           aria-keyshortcuts={
             shortcutBadge ? `${IS_MAC ? "Meta" : "Control"}+${shortcutBadge.slot}` : undefined
           }
-          onClick={() => {
-            if (!dragging) onSelect();
+          onClick={handleRowClick}
+          onMouseDown={(event) => {
+            // Middle-click would otherwise start Blink's autoscroll cursor.
+            if (event.button === 1 && openInNewWindow) event.preventDefault();
+          }}
+          onAuxClick={(event) => {
+            if (event.button !== 1 || dragging) return;
+            event.preventDefault();
+            openInNewWindow?.();
           }}
           onContextMenu={(event) => {
             if (!threadMenu || overlay) return;
@@ -1680,7 +1710,7 @@ const ThreadSessionRow = forwardRef<HTMLDivElement, ThreadSessionRowProps>(
             className="session-row__select"
             onClick={(event) => {
               event.stopPropagation();
-              onSelect();
+              handleRowClick(event);
             }}
             type="button"
             {...dragAttributes}

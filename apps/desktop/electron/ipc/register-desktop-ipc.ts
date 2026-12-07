@@ -233,6 +233,8 @@ export interface DesktopIpcCapabilities {
     options: { readonly sourcePath?: string },
   ) => Promise<void>;
   readonly relaunchApplication: () => void;
+  /** Opens one existing thread in a window of its own, alongside the sender's window. */
+  readonly openThreadInNewWindow: (target: WorkspaceSessionTarget) => void;
 }
 
 export interface RegisterDesktopIpcOptions {
@@ -418,6 +420,12 @@ export function registerDesktopIpc({
   ipcMain.handle(desktopIpc.selectSession, (event, rawTarget: unknown) => {
     const target = expectSessionTarget(rawTarget);
     return run(event, () => owners.conversation.selectSession(target));
+  });
+  ipcMain.handle(desktopIpc.openThreadInNewWindow, (event, rawTarget: unknown) => {
+    // Opening a window is not a state action, so it bypasses the action queue and
+    // leaves the sending window's selection exactly as it was.
+    windows.windowForSender(event.sender);
+    capabilities.openThreadInNewWindow(expectSessionTarget(rawTarget));
   });
   ipcMain.handle(desktopIpc.renameSession, (event, rawTarget: unknown, rawTitle: unknown) => {
     const target = expectSessionTarget(rawTarget);

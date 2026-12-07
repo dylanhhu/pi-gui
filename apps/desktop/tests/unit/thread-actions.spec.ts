@@ -30,6 +30,7 @@ function handlers(
     platform,
     hasScheduledTask: () => scheduled,
     startRename: record("rename"),
+    openInNewWindow: record("new-window"),
     setPinned: (_subject, pinned) => calls.push(`pin:${pinned}`),
     archive: record("archive"),
     restore: record("restore"),
@@ -43,10 +44,12 @@ function titles(actions: readonly { readonly title: string }[]): string[] {
   return actions.map((action) => action.title);
 }
 
-test("an open thread lists rename, pin, archive, scheduled task and copy with shortcut hints", () => {
-  const actions = buildThreadActions({ workspaceId: "ws", session: session() }, handlers("darwin"));
+test("an open thread lists rename, new window, pin, archive, scheduled task and copy", () => {
+  const recorder = handlers("darwin");
+  const actions = buildThreadActions({ workspaceId: "ws", session: session() }, recorder);
   expect(titles(actions)).toEqual([
     "Rename thread",
+    "Open in new window",
     "Pin thread",
     "Archive thread",
     "Add scheduled task…",
@@ -56,6 +59,9 @@ test("an open thread lists rename, pin, archive, scheduled task and copy with sh
   expect(actions.find((action) => action.id === "archive-thread")?.hint).toBe("⇧⌘A");
   const linux = buildThreadActions({ workspaceId: "ws", session: session() }, handlers("linux"));
   expect(linux.find((action) => action.id === "archive-thread")?.hint).toBe("Ctrl+Shift+A");
+
+  actions.find((action) => action.id === "open-in-new-window")?.run();
+  expect(recorder.calls).toEqual(["new-window"]);
 });
 
 test("state changes the list: pinned, unseen, scheduled and archived threads", () => {
@@ -66,6 +72,7 @@ test("state changes the list: pinned, unseen, scheduled and archived threads", (
   );
   expect(titles(actions)).toEqual([
     "Rename thread",
+    "Open in new window",
     "Unpin thread",
     "Archive thread",
     "Mark as read",
@@ -81,6 +88,7 @@ test("state changes the list: pinned, unseen, scheduled and archived threads", (
   );
   expect(titles(archived)).toEqual([
     "Rename thread",
+    "Open in new window",
     "Restore thread",
     "Add scheduled task…",
     "Copy session ID",

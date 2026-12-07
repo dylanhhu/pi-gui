@@ -6,6 +6,7 @@ import {
   CheckIcon,
   ClockIcon,
   CopyIcon,
+  NewWindowIcon,
   PencilIcon,
   PinIcon,
   RestoreIcon,
@@ -18,6 +19,7 @@ import {
  */
 export type ThreadActionId =
   | "rename-thread"
+  | "open-in-new-window"
   | "pin-thread"
   | "archive-thread"
   | "restore-thread"
@@ -43,6 +45,7 @@ export interface ThreadActionHandlers {
   readonly platform: NodeJS.Platform;
   readonly hasScheduledTask: (subject: ThreadActionSubject) => boolean;
   readonly startRename: (subject: ThreadActionSubject) => void;
+  readonly openInNewWindow: (subject: ThreadActionSubject) => void;
   readonly setPinned: (subject: ThreadActionSubject, pinned: boolean) => void;
   readonly archive: (subject: ThreadActionSubject) => void;
   readonly restore: (subject: ThreadActionSubject) => void;
@@ -73,6 +76,12 @@ export function buildThreadActions(
       icon: <PencilIcon />,
       hint: renameThreadShortcut(handlers.platform),
       run: () => handlers.startRename(subject),
+    },
+    {
+      id: "open-in-new-window",
+      title: "Open in new window",
+      icon: <NewWindowIcon />,
+      run: () => handlers.openInNewWindow(subject),
     },
   ];
   if (archived) {
