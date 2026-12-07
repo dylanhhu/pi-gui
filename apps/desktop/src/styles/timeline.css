@@ -744,6 +744,25 @@
   );
 }
 
+/* A fold is a cut at whichever edge hides the rest: a settled row is cut at its end, and a
+   live one is scrolled to its newest line, so the hidden stretch is above it. */
+.timeline-thinking[data-streaming="true"] .timeline-thinking__body--folded {
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    rgba(0, 0, 0, 0.4) 0.8em,
+    #000 2em,
+    #000 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    rgba(0, 0, 0, 0.4) 0.8em,
+    #000 2em,
+    #000 100%
+  );
+}
+
 .timeline-thinking__body .message__content {
   color: var(--muted-strong);
   font-size: 13px;

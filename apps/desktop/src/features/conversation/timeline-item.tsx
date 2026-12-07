@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef } from "react";
 import type { CSSProperties } from "react";
 import type {
   SessionTranscriptCustomMessage,
@@ -19,6 +19,7 @@ import type { ScheduledTaskOrigin } from "../../../contracts/scheduled-tasks";
 import { parseCrossProjectMessage } from "../../../contracts/thread-message";
 import { extensionToolRowLabel } from "../../../contracts/tool-labels";
 import { useExtensionToolLabel } from "../extensions/extension-tool-labels";
+import { useCollapsedThinkingBody } from "./hooks/use-collapsed-thinking-body";
 import { useRunningLabel } from "./hooks/use-running-label";
 import { useThinkingHeader } from "./hooks/use-thinking-header";
 import {
@@ -536,8 +537,10 @@ function TimelineWorkingItem({ item }: { readonly item: TimelineWorkingIndicator
 /**
  * The reasoning behind one reply, closed to a preview until the reader asks for all of it.
  * The header reports how long the model thought; a duration nobody observed (a reopened
- * thread) is simply absent, never estimated. A provider that redacted its reasoning leaves a
- * placeholder in place of that stretch, so the gap stays visible instead of reading as text.
+ * thread) is simply absent, never estimated. While the thought is still arriving the closed
+ * preview follows its newest lines and settles back to the first one when it ends. A provider
+ * that redacted its reasoning leaves a placeholder in place of that stretch, so the gap stays
+ * visible instead of reading as text.
  */
 function TimelineThinkingItem({
   item,
@@ -557,33 +560,15 @@ function TimelineThinkingItem({
   const header = useThinkingHeader(item);
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
-  const [folded, setFolded] = useState(false);
   // A closed row shows a fixed number of rendered lines; with previews turned off it keeps
   // only its header. Either way a click on the block opens it in place.
   const preview = !expanded && !preferences.collapsedByDefault;
-
-  useLayoutEffect(() => {
-    // The fade marks a fold, so it may only appear when the body actually overflows: a trace
-    // shorter than the clamp is already fully visible and must not be ghosted.
-    const body = bodyRef.current;
-    const content = contentRef.current;
-    if (!preview || !body || !content) {
-      setFolded(false);
-      return undefined;
-    }
-
-    const measure = () => {
-      setFolded(content.scrollHeight > body.clientHeight + 1);
-    };
-    measure();
-    // A streaming trace grows without changing the clamped body, so measure its content box.
-    const observer = new ResizeObserver(measure);
-    observer.observe(content);
-    observer.observe(body);
-    return () => {
-      observer.disconnect();
-    };
-  }, [preview, item]);
+  const folded = useCollapsedThinkingBody({
+    bodyRef,
+    contentRef,
+    preview,
+    streaming: item.streaming === true,
+  });
 
   return (
     <article

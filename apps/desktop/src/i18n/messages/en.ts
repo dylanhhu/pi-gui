@@ -214,7 +214,7 @@ export const en = {
   "settings.general.thinking.collapsed": "Header only",
   "settings.general.thinking.lines.title": "Preview lines",
   "settings.general.thinking.lines.description":
-    "Rendered lines of thinking shown before a row is opened.",
+    "Rendered lines of thinking shown before a row is opened; a thought still streaming previews its newest lines.",
   "settings.general.thinking.lines.label": "Thinking preview lines",
   "settings.general.groupTerminal": "Terminal",
   "settings.general.shell.title": "Shell",

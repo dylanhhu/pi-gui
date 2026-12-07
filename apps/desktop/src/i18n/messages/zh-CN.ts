@@ -194,7 +194,8 @@ export const zhCN: Partial<Messages> = {
   "settings.general.thinking.preview": "预览",
   "settings.general.thinking.collapsed": "仅标题",
   "settings.general.thinking.lines.title": "预览行数",
-  "settings.general.thinking.lines.description": "展开前显示的思考渲染行数。",
+  "settings.general.thinking.lines.description":
+    "展开前显示的思考渲染行数；思考进行中时预览最新的行。",
   "settings.general.thinking.lines.label": "思考预览行数",
   "settings.general.groupTerminal": "终端",
   "settings.general.shell.title": "Shell",

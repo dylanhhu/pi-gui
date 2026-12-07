@@ -112,6 +112,73 @@ const LONG_REASONING = [
   "Finally, report the count without listing every path.",
 ].join("\n");
 
+/** A line that only arrives once the earlier reasoning has scrolled out of the preview. */
+const LONG_REASONING_TAIL =
+  "\n\nAnd one last line, which arrives while the model is still working.";
+
+interface BodyGeometry {
+  readonly scrollTop: number;
+  readonly maximum: number;
+  readonly maskImage: string;
+  readonly bodyTop: number;
+  readonly bodyBottom: number;
+  readonly firstTop: number | null;
+  readonly firstBottom: number | null;
+  readonly lastTop: number | null;
+  readonly lastBottom: number | null;
+}
+
+/** Where a thinking body sits, and where its first and last paragraph sit inside it. */
+function bodyGeometry(body: Locator): Promise<BodyGeometry> {
+  return body.evaluate((element) => {
+    const boxes = Array.from(element.querySelectorAll(".message__content > p")).map((paragraph) =>
+      paragraph.getBoundingClientRect(),
+    );
+    const first = boxes[0];
+    const last = boxes[boxes.length - 1];
+    const box = element.getBoundingClientRect();
+    return {
+      scrollTop: element.scrollTop,
+      maximum: element.scrollHeight - element.clientHeight,
+      maskImage: getComputedStyle(element).maskImage,
+      bodyTop: box.top,
+      bodyBottom: box.bottom,
+      firstTop: first?.top ?? null,
+      firstBottom: first?.bottom ?? null,
+      lastTop: last?.top ?? null,
+      lastBottom: last?.bottom ?? null,
+    };
+  });
+}
+
+async function emitThinkingStarted(
+  harness: Awaited<ReturnType<typeof launchDesktop>>,
+  context: Awaited<ReturnType<typeof selectedSession>>,
+  runId: string,
+): Promise<void> {
+  await emitTestSessionEvent(harness, {
+    type: "thinkingStarted",
+    sessionRef: context.sessionRef,
+    timestamp: new Date().toISOString(),
+    runId,
+  });
+}
+
+async function emitThinkingDelta(
+  harness: Awaited<ReturnType<typeof launchDesktop>>,
+  context: Awaited<ReturnType<typeof selectedSession>>,
+  runId: string,
+  text: string,
+): Promise<void> {
+  await emitTestSessionEvent(harness, {
+    type: "thinkingDelta",
+    sessionRef: context.sessionRef,
+    timestamp: new Date().toISOString(),
+    runId,
+    text,
+  });
+}
+
 test("reasoning streams into a preview row that opens in place", async () => {
   test.setTimeout(60_000);
   const userDataDir = await makeUserDataDir();
@@ -355,6 +422,114 @@ test("a live header redraws at the cadence its precision needs", async () => {
     await expect(agedLabel).toHaveText(/^Thinking for \d+m/);
     const settled = await sampleThinkingLabel(agedLabel, 2_500);
     expect(settled.length).toBeLessThanOrEqual(3);
+  } finally {
+    await harness.close();
+  }
+});
+
+test("a live preview tails the reasoning, then snaps back to its first line", async () => {
+  test.setTimeout(60_000);
+  const userDataDir = await makeUserDataDir();
+  const agentDir = `${userDataDir}/agent`;
+  const workspacePath = await makeWorkspace("thinking-tail-workspace");
+  await seedAgentDir(agentDir);
+  const harness = await launchDesktop(userDataDir, {
+    agentDir,
+    initialWorkspaces: [workspacePath],
+    testMode: "background",
+  });
+
+  try {
+    const window = await harness.firstWindow();
+    await createNamedThread(window, "Tailing reasoning");
+    const context = await selectedSession(window);
+    const runId = "thinking-run-tail";
+
+    await emitTestSessionEvent(harness, running(context, runId));
+    await emitThinkingStarted(harness, context, runId);
+    await emitThinkingDelta(harness, context, runId, LONG_REASONING);
+
+    const block = window.getByTestId("thinking-block").first();
+    const body = block.getByTestId("thinking-body");
+    await expect(block).toHaveAttribute("data-streaming", "true");
+    await expect(body).toHaveAttribute("data-folded", "true");
+    // One paragraph per block of the reasoning, so the measurement below has something to read.
+    await expect(body.locator(".message__content > p")).toHaveCount(4);
+
+    // The preview is cut, and the newest line holds the cut rather than the first one.
+    await expect
+      .poll(async () => {
+        const geometry = await bodyGeometry(body);
+        return geometry.maximum > 0 && Math.abs(geometry.scrollTop - geometry.maximum) <= 1;
+      })
+      .toBe(true);
+    const tail = await bodyGeometry(body);
+    expect(tail.maximum).toBeGreaterThan(0);
+    expect(tail.lastBottom).toBeLessThanOrEqual(tail.bodyBottom + 1);
+    expect(tail.firstBottom).toBeLessThanOrEqual(tail.bodyTop + 1);
+
+    // A line arriving mid-thought carries the preview with it rather than growing off-screen.
+    await emitThinkingDelta(harness, context, runId, LONG_REASONING_TAIL);
+    await expect
+      .poll(async () => (await bodyGeometry(body)).scrollTop)
+      .toBeGreaterThan(tail.scrollTop);
+
+    await emitTestSessionEvent(harness, {
+      type: "thinkingEnded",
+      sessionRef: context.sessionRef,
+      timestamp: new Date().toISOString(),
+      runId,
+      durationMs: 1_400,
+    });
+    await expect(block).toHaveAttribute("data-streaming", "false");
+
+    // A settled thought reads from its beginning, and the fade has moved to the far edge.
+    await expect.poll(async () => (await bodyGeometry(body)).scrollTop).toBe(0);
+    const settled = await bodyGeometry(body);
+    expect(settled.firstTop).toBeGreaterThanOrEqual(settled.bodyTop - 1);
+    expect(settled.lastBottom).toBeGreaterThan(settled.bodyBottom);
+    expect(settled.maskImage).not.toBe(tail.maskImage);
+  } finally {
+    await harness.close();
+  }
+});
+
+test("a trace opened while it streams is never pinned", async () => {
+  test.setTimeout(60_000);
+  const userDataDir = await makeUserDataDir();
+  const agentDir = `${userDataDir}/agent`;
+  const workspacePath = await makeWorkspace("thinking-open-tail-workspace");
+  await seedAgentDir(agentDir);
+  const harness = await launchDesktop(userDataDir, {
+    agentDir,
+    initialWorkspaces: [workspacePath],
+    testMode: "background",
+  });
+
+  try {
+    const window = await harness.firstWindow();
+    await createNamedThread(window, "Opened reasoning");
+    const context = await selectedSession(window);
+    const runId = "thinking-run-open";
+
+    await emitTestSessionEvent(harness, running(context, runId));
+    await emitThinkingStarted(harness, context, runId);
+    await emitThinkingDelta(harness, context, runId, LONG_REASONING);
+
+    const block = window.getByTestId("thinking-block").first();
+    await expect(block).toHaveAttribute("data-streaming", "true");
+    await block.click();
+    await expect(block).toHaveAttribute("data-expanded", "true");
+
+    // The whole trace is on screen, so there is no cut to follow and nothing to fade.
+    const body = block.getByTestId("thinking-body");
+    await expect(body).toHaveAttribute("data-folded", "false");
+    await expect(body).not.toHaveClass(/timeline-thinking__body--clamped/);
+    // One paragraph per block of the reasoning, so the measurement below has something to read.
+    await expect(body.locator(".message__content > p")).toHaveCount(4);
+    const opened = await bodyGeometry(body);
+    expect(opened.scrollTop).toBe(0);
+    expect(opened.lastBottom).toBeLessThanOrEqual(opened.bodyBottom + 1);
   } finally {
     await harness.close();
   }
