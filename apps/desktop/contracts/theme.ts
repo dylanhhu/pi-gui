@@ -42,6 +42,69 @@ export const syntaxThemeIds = [
 ] as const;
 export type SyntaxThemeId = (typeof syntaxThemeIds)[number];
 
+export function isSyntaxThemeId(value: unknown): value is SyntaxThemeId {
+  return typeof value === "string" && (syntaxThemeIds as readonly string[]).includes(value);
+}
+
+/**
+ * Which variant each syntax theme renders for. A code theme override pairs with
+ * the app variant, so a light code theme never sits on the dark surface.
+ */
+export const syntaxThemeVariants: Readonly<Record<SyntaxThemeId, ResolvedTheme>> = {
+  "github-light-default": "light",
+  "github-dark-default": "dark",
+  "catppuccin-latte": "light",
+  "catppuccin-mocha": "dark",
+  "tokyo-night-light": "light",
+  "tokyo-night": "dark",
+  "nord-light": "light",
+  nord: "dark",
+  "dracula-light": "light",
+  dracula: "dark",
+  "gruvbox-light-medium": "light",
+  "gruvbox-dark-medium": "dark",
+  "light-plus": "light",
+  "dark-plus": "dark",
+};
+
+export interface SyntaxThemeOption {
+  readonly id: SyntaxThemeId;
+  readonly name: string;
+}
+
+/** Proper names of the bundled themes, listed beside "match the preset". */
+export const syntaxThemeOptions: readonly SyntaxThemeOption[] = [
+  { id: "github-light-default", name: "GitHub Light" },
+  { id: "github-dark-default", name: "GitHub Dark" },
+  { id: "catppuccin-latte", name: "Catppuccin Latte" },
+  { id: "catppuccin-mocha", name: "Catppuccin Mocha" },
+  { id: "tokyo-night-light", name: "Tokyo Night Light" },
+  { id: "tokyo-night", name: "Tokyo Night" },
+  { id: "nord-light", name: "Nord Light" },
+  { id: "nord", name: "Nord" },
+  { id: "dracula-light", name: "Dracula Light" },
+  { id: "dracula", name: "Dracula" },
+  { id: "gruvbox-light-medium", name: "Gruvbox Light" },
+  { id: "gruvbox-dark-medium", name: "Gruvbox Dark" },
+  { id: "light-plus", name: "Light Plus" },
+  { id: "dark-plus", name: "Dark Plus" },
+];
+
+/**
+ * Code theme choices are stored per app variant: a light theme chosen while the
+ * app is light does not have to be legible on the dark surface.
+ */
+export type CodeThemeByVariant = Readonly<Partial<Record<ResolvedTheme, SyntaxThemeId>>>;
+
+/** The syntax theme code renders with, honouring a per-variant override. */
+export function codeThemeFor(
+  presetId: ThemePresetId,
+  variant: ResolvedTheme,
+  override: CodeThemeByVariant | undefined,
+): SyntaxThemeId {
+  return override?.[variant] ?? themePreset(presetId).variants[variant].syntaxTheme;
+}
+
 interface ThemeVariant {
   readonly seed: ThemeSeed;
   readonly syntaxTheme: SyntaxThemeId;

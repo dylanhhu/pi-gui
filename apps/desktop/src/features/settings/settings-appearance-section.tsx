@@ -1,16 +1,36 @@
-import type { ThemeMode, ThemePresetId } from "../../../contracts/desktop-state";
-import { SettingsSelect, SettingsSwitch, type SettingsSegmentedOption } from "./settings-controls";
+import type { CodeTabSize, ThemeMode, ThemePresetId } from "../../../contracts/desktop-state";
+import { codeTabSizes } from "../../../contracts/desktop-state";
+import {
+  SettingsSegmented,
+  SettingsSelect,
+  SettingsSwitch,
+  type SettingsSegmentedOption,
+} from "./settings-controls";
 import { SettingsGroup, SettingsRow } from "./settings-utils";
 import type { CSSProperties } from "react";
-import { themePreset, themePresets, themeSwatches, themeTokensFor } from "../../../contracts/theme";
+import {
+  syntaxThemeOptions,
+  syntaxThemeVariants,
+  themePreset,
+  themePresets,
+  themeSwatches,
+  themeTokensFor,
+  type CodeThemeByVariant,
+  type ResolvedTheme,
+  type SyntaxThemeId,
+} from "../../../contracts/theme";
 import { LOCALES, useI18n, type LocalePreference, type MessageKey } from "../../i18n";
 import { useActiveTheme } from "../../ui/active-theme";
 
 interface SettingsAppearanceSectionProps {
   readonly themeMode: ThemeMode;
   readonly themePresetId: ThemePresetId;
+  readonly codeTabSize: CodeTabSize;
+  readonly codeThemeByVariant: CodeThemeByVariant;
   readonly onSetThemeMode: (mode: ThemeMode) => void;
   readonly onSetThemePresetId: (presetId: ThemePresetId) => void;
+  readonly onSetCodeTabSize: (size: CodeTabSize) => void;
+  readonly onSetCodeTheme: (variant: ResolvedTheme, themeId: SyntaxThemeId | null) => void;
   readonly enableTransparency: boolean;
   readonly onSetEnableTransparency: (enabled: boolean) => void;
 }
@@ -30,13 +50,28 @@ const PRESET_DESCRIPTION_KEYS: Readonly<Record<ThemePresetId, MessageKey>> = {
 export function SettingsAppearanceSection({
   themeMode,
   themePresetId,
+  codeTabSize,
+  codeThemeByVariant,
   onSetThemeMode,
   onSetThemePresetId,
+  onSetCodeTabSize,
+  onSetCodeTheme,
   enableTransparency,
   onSetEnableTransparency,
 }: SettingsAppearanceSectionProps) {
   const { t, preference, setPreference } = useI18n();
   const { variant } = useActiveTheme();
+  // Only themes of the app's current variant are offered: a dark code theme on
+  // the light surface would be unreadable, and the choice is kept per variant.
+  const codeThemeOptions: readonly SettingsSegmentedOption<string>[] = [
+    { value: "preset", label: t("settings.appearance.codeTheme.preset") },
+    ...syntaxThemeOptions
+      .filter((option) => syntaxThemeVariants[option.id] === variant)
+      .map((option) => ({ value: option.id, label: option.name })),
+  ];
+  const tabSizeOptions: readonly SettingsSegmentedOption<`${CodeTabSize}`>[] = codeTabSizes.map(
+    (size) => ({ value: `${size}`, label: t("settings.appearance.tabSize.option", { size }) }),
+  );
   const themeModes: readonly { readonly mode: ThemeMode; readonly label: MessageKey }[] = [
     { mode: "system", label: "settings.appearance.mode.system" },
     { mode: "light", label: "settings.appearance.mode.light" },
@@ -112,6 +147,30 @@ export function SettingsAppearanceSection({
               onChange={onSetThemePresetId}
             />
           </span>
+        </SettingsRow>
+        <SettingsRow
+          title={t("settings.appearance.codeTheme.title")}
+          description={t("settings.appearance.codeTheme.description")}
+        >
+          <SettingsSelect
+            label={t("settings.appearance.codeTheme.label")}
+            options={codeThemeOptions}
+            value={codeThemeByVariant[variant] ?? "preset"}
+            onChange={(value) =>
+              onSetCodeTheme(variant, value === "preset" ? null : (value as SyntaxThemeId))
+            }
+          />
+        </SettingsRow>
+        <SettingsRow
+          title={t("settings.appearance.tabSize.title")}
+          description={t("settings.appearance.tabSize.description")}
+        >
+          <SettingsSegmented
+            label={t("settings.appearance.tabSize.label")}
+            options={tabSizeOptions}
+            value={`${codeTabSize}`}
+            onChange={(value) => onSetCodeTabSize(Number(value) as CodeTabSize)}
+          />
         </SettingsRow>
         <SettingsRow
           title={t("settings.appearance.transparency.title")}

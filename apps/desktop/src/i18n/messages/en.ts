@@ -233,6 +233,15 @@ export const en = {
   "settings.appearance.language.system": "Follow system",
   "settings.appearance.colorPreset.title": "Color preset",
   "settings.appearance.colorPreset.label": "Color preset",
+  "settings.appearance.codeTheme.title": "Code theme",
+  "settings.appearance.codeTheme.description":
+    "Colours code in messages, the file editor, and diffs.",
+  "settings.appearance.codeTheme.label": "Code theme",
+  "settings.appearance.codeTheme.preset": "Match the color preset",
+  "settings.appearance.tabSize.title": "Tab width",
+  "settings.appearance.tabSize.description": "Columns a tab character occupies in code.",
+  "settings.appearance.tabSize.label": "Tab width",
+  "settings.appearance.tabSize.option": "{size}",
   "settings.appearance.transparency.title": "Window transparency",
   "settings.appearance.transparency.description":
     "Let desktop colors show through supported surfaces.",

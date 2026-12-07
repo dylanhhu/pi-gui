@@ -5,6 +5,9 @@ import { themePresetIds } from "../../contracts/desktop-state";
 import {
   contrastRatio,
   deriveThemeTokens,
+  syntaxThemeIds,
+  syntaxThemeOptions,
+  syntaxThemeVariants,
   themePresets,
   themeTokensFor,
   type ResolvedTheme,
@@ -76,6 +79,17 @@ test("presets derive every token, so no preset can inherit another's greys", () 
   expect(Number.parseInt(gruvboxIcon.slice(1, 3), 16)).toBeGreaterThan(
     Number.parseInt(gruvboxIcon.slice(5, 7), 16),
   );
+});
+
+test("every syntax theme is offered once and classified by its own type", async () => {
+  await highlighterReady;
+  expect(syntaxThemeOptions.map((option) => option.id)).toEqual([...syntaxThemeIds]);
+  for (const option of syntaxThemeOptions) {
+    expect(option.name.length).toBeGreaterThan(0);
+    // The picker pairs a code theme with the app variant, so the label's
+    // classification must match what the theme file declares.
+    expect(syntaxThemes[option.id].type, option.id).toBe(syntaxThemeVariants[option.id]);
+  }
 });
 
 test("each preset's surface is its syntax theme's editor background", () => {

@@ -8,9 +8,11 @@ import type {
   ModelSettingsScopeMode,
   NotificationPreferences,
   ThinkingPreferences,
+  CodeTabSize,
   ThemePresetId,
   WorkspaceRecord,
 } from "../../../contracts/desktop-state";
+import type { CodeThemeByVariant, ResolvedTheme, SyntaxThemeId } from "../../../contracts/theme";
 import type {
   CustomProviderConfig,
   DesktopNotificationPermissionStatus,
@@ -47,6 +49,8 @@ interface SettingsViewProps {
   readonly instructionsEditor: AgentInstructionsEditor;
   readonly themeMode: "system" | "light" | "dark";
   readonly themePresetId: ThemePresetId;
+  readonly codeTabSize: CodeTabSize;
+  readonly codeThemeByVariant: CodeThemeByVariant;
   readonly enableTransparency: boolean;
   readonly onSetModelSettingsScopeMode: (mode: ModelSettingsScopeMode) => void;
   readonly onSetComposerRunDelivery: (delivery: ComposerRunDelivery) => void;
@@ -69,6 +73,8 @@ interface SettingsViewProps {
   readonly onOpenSystemNotificationSettings: () => void;
   readonly onSetThemeMode: (mode: "system" | "light" | "dark") => void;
   readonly onSetThemePresetId: (presetId: ThemePresetId) => void;
+  readonly onSetCodeTabSize: (size: CodeTabSize) => void;
+  readonly onSetCodeTheme: (variant: ResolvedTheme, themeId: SyntaxThemeId | null) => void;
   readonly onSetEnableTransparency: (enabled: boolean) => void;
   readonly mcpActions: McpSettingsActions;
 }
@@ -90,6 +96,8 @@ export function SettingsView({
   instructionsEditor,
   themeMode,
   themePresetId,
+  codeTabSize,
+  codeThemeByVariant,
   enableTransparency,
   onSetModelSettingsScopeMode,
   onSetComposerRunDelivery,
@@ -110,6 +118,8 @@ export function SettingsView({
   onOpenSystemNotificationSettings,
   onSetThemeMode,
   onSetThemePresetId,
+  onSetCodeTabSize,
+  onSetCodeTheme,
   onSetEnableTransparency,
   mcpActions,
 }: SettingsViewProps) {
@@ -169,8 +179,12 @@ export function SettingsView({
             <SettingsAppearanceSection
               themeMode={themeMode}
               themePresetId={themePresetId}
+              codeTabSize={codeTabSize}
+              codeThemeByVariant={codeThemeByVariant}
               onSetThemeMode={onSetThemeMode}
               onSetThemePresetId={onSetThemePresetId}
+              onSetCodeTabSize={onSetCodeTabSize}
+              onSetCodeTheme={onSetCodeTheme}
               enableTransparency={enableTransparency}
               onSetEnableTransparency={onSetEnableTransparency}
             />

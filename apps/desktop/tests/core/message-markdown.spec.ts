@@ -48,6 +48,24 @@ const mermaidResponse = [
   "```",
 ].join("\n");
 
+const codeLanguagesResponse = [
+  "## Code languages proof",
+  "",
+  "```rust",
+  "fn main() {",
+  '    println!("hi");',
+  "}",
+  "```",
+  "",
+  "```text",
+  "no colours here",
+  "```",
+  "",
+  "```cobol",
+  "DISPLAY 'hi'.",
+  "```",
+].join("\n");
+
 const tableResponse = [
   "## Table layout proof",
   "",
@@ -117,6 +135,9 @@ test("renders markdown formatting in assistant responses", async () => {
     await expect(messageRow.locator("pre code")).toContainText(
       'const rendered: string = "markdown";',
     );
+    // The fence is coloured once the highlighter has loaded; inline code never is.
+    await expect(messageRow.locator("pre code span[style*='color']").first()).toBeVisible();
+    await expect(messageRow.locator(":not(pre) > code span")).toHaveCount(0);
 
     const issueLink = messageRow.getByRole("link", { name: "issue" });
     await expect(issueLink).toHaveAttribute(
@@ -132,6 +153,67 @@ test("renders markdown formatting in assistant responses", async () => {
         fullPage: true,
       });
     }
+  } finally {
+    await secondRun.close();
+  }
+});
+
+test("colours fenced code by language and leaves the rest plain", async () => {
+  test.setTimeout(60_000);
+  const userDataDir = await makeUserDataDir();
+  const workspacePath = await makeWorkspace("message-code-languages-workspace");
+  const firstRun = await launchDesktop(userDataDir, {
+    initialWorkspaces: [workspacePath],
+    testMode: "background",
+  });
+
+  let workspaceId = "";
+  let sessionId = "";
+  try {
+    const window = await firstRun.firstWindow();
+    await waitForWorkspaceByPath(window, workspacePath);
+    await createNamedThread(window, "Code languages thread");
+    const state = await getDesktopState(window);
+    workspaceId = state.selectedWorkspaceId;
+    sessionId = state.selectedSessionId;
+    expect(workspaceId).toBeTruthy();
+    expect(sessionId).toBeTruthy();
+  } finally {
+    await firstRun.close();
+  }
+
+  const sessionFilePath = await sessionFilePathFromCatalog(userDataDir, { workspaceId, sessionId });
+  await appendMessagesToSessionFile(sessionFilePath, [
+    { role: "user", text: "Show me some code." },
+    { role: "assistant", text: codeLanguagesResponse },
+  ]);
+
+  const secondRun = await launchDesktop(userDataDir, { testMode: "background" });
+  try {
+    const window = await secondRun.firstWindow();
+    await waitForWorkspaceByPath(window, workspacePath);
+
+    const messageRow = window.locator(".timeline-item--assistant", {
+      hasText: "Code languages proof",
+    });
+    await expect(messageRow).toBeVisible();
+    const fences = messageRow.locator("pre code");
+    await expect(fences).toHaveCount(3);
+
+    // Rust is not preloaded, so this also proves the grammar loads on demand.
+    const rustFence = fences.nth(0);
+    await expect(rustFence).toContainText('println!("hi");');
+    await expect(rustFence.locator("span[style*='color']").first()).toBeVisible({
+      timeout: 15_000,
+    });
+
+    // `text` has no colours to add, and an unshipped language stays untouched.
+    const textFence = fences.nth(1);
+    await expect(textFence).toHaveText("no colours here");
+    await expect(textFence.locator("span")).toHaveCount(0);
+    const unknownFence = fences.nth(2);
+    await expect(unknownFence).toHaveText("DISPLAY 'hi'.");
+    await expect(unknownFence.locator("span")).toHaveCount(0);
   } finally {
     await secondRun.close();
   }

@@ -64,6 +64,7 @@ import {
   type StartThreadInput,
   type StartupDiagnostic,
   type ThemeMode,
+  type CodeTabSize,
   type ThemePresetId,
   type ThinkingPreferences,
   type ThreadGrouping,
@@ -71,12 +72,14 @@ import {
   type WorkspaceRecord,
   type WorkspaceSessionTarget,
   isThemeMode,
+  isCodeTabSize,
   isThemePresetId,
   normalizeThinkingPreferences,
   type CreateScheduledTaskInput,
   type ScheduledTaskRecord,
   type UpdateScheduledTaskInput,
 } from "../../contracts/desktop-state";
+import { isSyntaxThemeId, type ResolvedTheme, type SyntaxThemeId } from "../../contracts/theme";
 import {
   applyTimelineEvent,
   appendAssistantDelta,
@@ -1553,6 +1556,55 @@ export class DesktopAppStore {
     return this.emit();
   }
 
+  async setCodeTabSize(size: CodeTabSize): Promise<DesktopAppState> {
+    await this.initialize();
+    if (!isCodeTabSize(size)) {
+      throw new Error(`Unsupported code tab size: ${String(size)}`);
+    }
+    if (this.state.codeTabSize === size) {
+      return structuredClone(this.state);
+    }
+    this.state = {
+      ...this.state,
+      codeTabSize: size,
+      lastError: undefined,
+      revision: this.state.revision + 1,
+    };
+    await this.persistUiState();
+    return this.emit();
+  }
+
+  async setCodeTheme(
+    variant: ResolvedTheme,
+    themeId: SyntaxThemeId | null,
+  ): Promise<DesktopAppState> {
+    await this.initialize();
+    if (variant !== "light" && variant !== "dark") {
+      throw new Error(`Unsupported theme variant: ${String(variant)}`);
+    }
+    if (themeId !== null && !isSyntaxThemeId(themeId)) {
+      throw new Error(`Unsupported code theme: ${String(themeId)}`);
+    }
+    const current = this.state.codeThemeByVariant[variant];
+    if (current === (themeId ?? undefined)) {
+      return structuredClone(this.state);
+    }
+    const codeThemeByVariant = { ...this.state.codeThemeByVariant };
+    if (themeId === null) {
+      delete codeThemeByVariant[variant];
+    } else {
+      codeThemeByVariant[variant] = themeId;
+    }
+    this.state = {
+      ...this.state,
+      codeThemeByVariant,
+      lastError: undefined,
+      revision: this.state.revision + 1,
+    };
+    await this.persistUiState();
+    return this.emit();
+  }
+
   async setModelSettingsScopeMode(
     modelSettingsScopeMode: ModelSettingsScopeMode,
   ): Promise<DesktopAppState> {
@@ -2357,6 +2409,8 @@ export class DesktopAppStore {
       workspaceOrder: persisted.workspaceOrder ?? [],
       themeMode: persisted.themeMode ?? this.state.themeMode,
       themePresetId: persisted.themePresetId ?? this.state.themePresetId,
+      codeTabSize: persisted.codeTabSize ?? this.state.codeTabSize,
+      codeThemeByVariant: persisted.codeThemeByVariant ?? this.state.codeThemeByVariant,
       sidebarCollapsed: persisted.sidebarCollapsed ?? this.state.sidebarCollapsed,
       threadGrouping: persisted.threadGrouping ?? "time",
       collapsedWorkspaceIds: persisted.collapsedWorkspaceIds ?? [],
@@ -4222,6 +4276,11 @@ export class DesktopAppStore {
         : undefined,
       themeMode: this.state.themeMode,
       themePresetId: this.state.themePresetId,
+      codeTabSize: this.state.codeTabSize,
+      codeThemeByVariant:
+        Object.keys(this.state.codeThemeByVariant).length > 0
+          ? this.state.codeThemeByVariant
+          : undefined,
       sidebarCollapsed: this.state.sidebarCollapsed || undefined,
       threadGrouping: this.state.threadGrouping,
       collapsedWorkspaceIds:

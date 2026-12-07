@@ -80,7 +80,9 @@ import type {
   WorkspaceSessionTarget,
   CreateScheduledTaskInput,
   UpdateScheduledTaskInput,
+  CodeTabSize,
 } from "../contracts/desktop-state";
+import type { SyntaxThemeId } from "../contracts/theme";
 
 const devReloadMarkersEnabled = process.env.PI_APP_DEV_RELOAD_MARKERS === "1";
 
@@ -473,6 +475,10 @@ contextBridge.exposeInMainWorld("piApp", {
     ipcRenderer.invoke(desktopIpc.setEnableTransparency, enabled) as Promise<DesktopAppState>,
   setThemePresetId: (presetId: ThemePresetId) =>
     ipcRenderer.invoke(desktopIpc.setThemePresetId, presetId) as Promise<DesktopAppState>,
+  setCodeTabSize: (size: CodeTabSize) =>
+    ipcRenderer.invoke(desktopIpc.setCodeTabSize, size) as Promise<DesktopAppState>,
+  setCodeTheme: (variant: "light" | "dark", themeId: SyntaxThemeId | null) =>
+    ipcRenderer.invoke(desktopIpc.setCodeTheme, variant, themeId) as Promise<DesktopAppState>,
   ensureTerminalPanel: (
     workspaceId: string,
     terminalScopeId: string,

@@ -327,6 +327,7 @@
 .file-editor__markdown {
   margin: 0;
   padding: 12px;
+  tab-size: var(--code-tab-size, 4);
 }
 
 .file-editor__line {

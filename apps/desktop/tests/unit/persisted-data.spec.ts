@@ -22,6 +22,10 @@ for (const invalid of [
   { version: 19, extensionFlagsBySession: { "ws:sess": ["plan"] } },
   { version: 19, collapsedWorkspaceIds: ["alpha", 42] },
   { version: 19, composerRunDelivery: "queue" },
+  { version: 20, codeTabSize: 3 },
+  { version: 20, codeTabSize: "4" },
+  { version: 20, codeThemeByVariant: { light: "solarized" } },
+  { version: 20, codeThemeByVariant: { dawn: "nord" } },
   [],
 ]) {
   test(`preserves invalid UI state ${JSON.stringify(invalid)}`, async () => {
@@ -50,7 +54,7 @@ test("reads v15 ui-state without lastInteractedAt and writes v18", async () => {
     version: number;
     lastInteractedAtBySession: Record<string, string>;
   };
-  expect(written.version).toBe(19);
+  expect(written.version).toBe(20);
   expect(written.lastInteractedAtBySession).toEqual({ "ws:sess": "2026-09-21T12:00:00.000Z" });
 });
 
@@ -68,7 +72,7 @@ test("reads v16 ui-state without threadGrouping and writes the saved choice as v
     version: number;
     threadGrouping: string;
   };
-  expect(written.version).toBe(19);
+  expect(written.version).toBe(20);
   expect(written.threadGrouping).toBe("workspace");
 });
 
@@ -112,6 +116,25 @@ test("reasoning preview preferences survive a round trip and reject unusable val
   await expect(readPersistedUiState(path)).rejects.toThrow(/unsupported field/);
 });
 
+test("code display preferences survive a round trip and default on older files", async () => {
+  const path = join(await mkdtemp(join(tmpdir(), "ui-state-code-display-")), "ui-state.json");
+  await writeFile(path, JSON.stringify({ version: 19, composerDraft: "kept" }));
+  const legacy = await readPersistedUiState(path);
+  expect(legacy.codeTabSize).toBeUndefined();
+  expect(legacy.codeThemeByVariant).toBeUndefined();
+
+  await writePersistedUiState(path, {
+    codeTabSize: 2,
+    codeThemeByVariant: { dark: "dracula" },
+  });
+  const decoded = await readPersistedUiState(path);
+  expect(decoded.codeTabSize).toBe(2);
+  expect(decoded.codeThemeByVariant).toEqual({ dark: "dracula" });
+
+  await writeFile(path, JSON.stringify({ version: 20, codeThemeByVariant: { light: 4 } }));
+  await expect(readPersistedUiState(path)).rejects.toThrow(/codeThemeByVariant/);
+});
+
 test("reads ui-state without folded folders and writes the collapsed ids", async () => {
   const path = join(await mkdtemp(join(tmpdir(), "ui-state-collapsed-")), "ui-state.json");
   await writeFile(path, JSON.stringify({ version: 15, composerDraft: "kept" }));
@@ -121,7 +144,7 @@ test("reads ui-state without folded folders and writes the collapsed ids", async
     version: number;
     collapsedWorkspaceIds: readonly string[];
   };
-  expect(written.version).toBe(19);
+  expect(written.version).toBe(20);
   expect(written.collapsedWorkspaceIds).toEqual(["alpha"]);
   expect((await readPersistedUiState(path)).collapsedWorkspaceIds).toEqual(["alpha"]);
 });
@@ -135,7 +158,7 @@ test("reads ui-state without a run delivery choice and writes the saved one", as
     version: number;
     composerRunDelivery: string;
   };
-  expect(written.version).toBe(19);
+  expect(written.version).toBe(20);
   expect(written.composerRunDelivery).toBe("steer");
   expect((await readPersistedUiState(path)).composerRunDelivery).toBe("steer");
 });

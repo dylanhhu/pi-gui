@@ -89,7 +89,7 @@ import { PinnedCards, usePinnedCards } from "../features/extensions/pinned-cards
 import { TreeModal } from "../features/conversation/tree-modal";
 import { ForkModal } from "../features/conversation/fork-modal";
 import { getEffectiveModelRuntime } from "../features/settings/model-settings";
-import { applyTheme, getActiveTheme, useActiveTheme } from "../ui/active-theme";
+import { applyCodeTabSize, applyTheme, getActiveTheme, useActiveTheme } from "../ui/active-theme";
 import { deriveWorkspaceContext } from "./workspace-context";
 import { useTreeForkModals } from "../features/conversation/hooks/use-tree-fork-modals";
 import { useComposerDraftSync } from "../features/conversation/hooks/use-composer-draft-sync";
@@ -147,8 +147,10 @@ export default function App() {
   useEffect(() => {
     const themePresetId = snapshot?.themePresetId;
     if (!resolvedTheme || !themePresetId) return;
-    applyTheme(themePresetId, resolvedTheme);
-  }, [resolvedTheme, snapshot?.themePresetId]);
+    applyTheme(themePresetId, resolvedTheme, snapshot?.codeThemeByVariant);
+  }, [resolvedTheme, snapshot?.themePresetId, snapshot?.codeThemeByVariant]);
+
+  useEffect(() => applyCodeTabSize(snapshot?.codeTabSize ?? 4), [snapshot?.codeTabSize]);
 
   useEffect(() => {
     document.documentElement.classList.toggle(

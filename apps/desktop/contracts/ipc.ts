@@ -47,12 +47,14 @@ import type {
   SessionExtensionUiUpdate,
   StartThreadInput,
   ThemePresetId,
+  CodeTabSize,
   ThinkingPreferences,
   ThreadGrouping,
   WorkspaceSessionTarget,
   CreateScheduledTaskInput,
   UpdateScheduledTaskInput,
 } from "./desktop-state";
+import type { SyntaxThemeId } from "./theme";
 
 export type DesktopNotificationPermissionStatus =
   "granted" | "denied" | "default" | "unsupported" | "unknown";
@@ -281,6 +283,8 @@ export const desktopIpc = {
   getResolvedTheme: "pi-gui:get-resolved-theme",
   setThemeMode: "pi-gui:set-theme-mode",
   setThemePresetId: "pi-gui:set-theme-preset-id",
+  setCodeTabSize: "pi-gui:set-code-tab-size",
+  setCodeTheme: "pi-gui:set-code-theme",
   themeChanged: "pi-gui:theme-changed",
   windowFocused: "pi-gui:window-focused",
   ping: "app:ping",
@@ -888,6 +892,9 @@ export interface PiDesktopApi {
   setIntegratedTerminalShell(shell: string): Promise<DesktopAppState>;
   setEnableTransparency(enabled: boolean): Promise<DesktopAppState>;
   setThemePresetId(presetId: ThemePresetId): Promise<DesktopAppState>;
+  setCodeTabSize(size: CodeTabSize): Promise<DesktopAppState>;
+  /** Chooses the code theme for one variant; null follows the preset again. */
+  setCodeTheme(variant: "light" | "dark", themeId: SyntaxThemeId | null): Promise<DesktopAppState>;
   ensureTerminalPanel(
     workspaceId: string,
     terminalScopeId: string,

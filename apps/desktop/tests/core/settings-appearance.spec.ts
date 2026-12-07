@@ -131,6 +131,78 @@ test("selects and restores theme presets", async () => {
   }
 });
 
+test("chooses a code theme and tab width, and restores both", async () => {
+  const userDataDir = await makeUserDataDir();
+  const workspacePath = await makeWorkspace("appearance-code-display");
+  let harness = await launchDesktop(userDataDir, {
+    initialWorkspaces: [workspacePath],
+    testMode: "background",
+  });
+
+  try {
+    const window = await harness.firstWindow();
+    await waitForWorkspaceByPath(window, workspacePath);
+    await createNamedThread(window, "Code display thread");
+    await seedTranscriptMessages(harness, window, {
+      count: 1,
+      textFactory: () => "```ts\nconst value = 1;\n```",
+    });
+    await expect(window.locator(".message__content pre code")).toContainText("const value = 1;");
+    const presetKeyword = await keywordColor(window, "const");
+
+    await openAppearance(window);
+    await window.getByRole("radio", { name: "Light", exact: true }).click();
+    await window.getByLabel("Code theme").selectOption({ label: "Dracula Light" });
+    await window
+      .getByRole("group", { name: "Tab width" })
+      .getByRole("button", { name: "2", exact: true })
+      .click();
+
+    await expect.poll(async () => (await getDesktopState(window)).codeTabSize).toBe(2);
+    await expect
+      .poll(async () => (await getDesktopState(window)).codeThemeByVariant)
+      .toEqual({ light: "dracula-light" });
+    await expect.poll(() => rootCssVariable(window, "--code-tab-size")).toBe("2");
+    await expect
+      .poll(async () => {
+        const persisted = JSON.parse(
+          await readFile(join(userDataDir, "ui-state.json"), "utf8"),
+        ) as {
+          readonly codeTabSize?: unknown;
+          readonly codeThemeByVariant?: { readonly light?: unknown };
+        };
+        return `${persisted.codeTabSize}:${persisted.codeThemeByVariant?.light}`;
+      })
+      .toBe("2:dracula-light");
+
+    // The preferences reach the transcript, not just the settings surface.
+    await window.getByRole("button", { name: "Back to app" }).click();
+    await expect(window.locator(".main")).toBeVisible();
+    await expect
+      .poll(() => elementCssProperty(window, ".message__content pre", "tab-size"))
+      .toBe("2");
+    await expect.poll(() => keywordColor(window, "const")).not.toBe(presetKeyword);
+  } finally {
+    await harness.close();
+  }
+
+  harness = await launchDesktop(userDataDir, {
+    initialWorkspaces: [workspacePath],
+    testMode: "background",
+  });
+
+  try {
+    const window = await harness.firstWindow();
+    await waitForWorkspaceByPath(window, workspacePath);
+    await expect
+      .poll(async () => (await getDesktopState(window)).codeThemeByVariant)
+      .toEqual({ light: "dracula-light" });
+    await expect.poll(() => rootCssVariable(window, "--code-tab-size")).toBe("2");
+  } finally {
+    await harness.close();
+  }
+});
+
 test("every preset recolours the same design instead of restyling it", async () => {
   const userDataDir = await makeUserDataDir();
   const workspacePath = await makeWorkspace("appearance-one-design");
@@ -173,6 +245,14 @@ async function openAppearance(window: Page): Promise<void> {
   await window.keyboard.press(desktopShortcut(","));
   await expect(window.getByTestId("settings-surface")).toBeVisible();
   await window.getByRole("button", { name: "Appearance", exact: true }).click();
+}
+
+/** The inline colour the highlighter gave one token, or "" while a block is plain. */
+async function keywordColor(window: Page, keyword: string): Promise<string> {
+  return window.evaluate((text) => {
+    const spans = [...document.querySelectorAll<HTMLElement>(".message__content pre code span")];
+    return spans.find((span) => span.textContent === text)?.style.color ?? "";
+  }, keyword);
 }
 
 async function hasTransparencyClass(window: Page): Promise<boolean> {

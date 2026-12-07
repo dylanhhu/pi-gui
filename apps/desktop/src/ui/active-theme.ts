@@ -1,8 +1,10 @@
 import { useSyncExternalStore } from "react";
 import { isThemePresetId, type ThemePresetId } from "../../contracts/desktop-state";
 import {
-  themePreset,
+  codeThemeFor,
+  isSyntaxThemeId,
   themeTokensFor,
+  type CodeThemeByVariant,
   type ResolvedTheme,
   type SyntaxThemeId,
   type ThemeTokens,
@@ -19,27 +21,45 @@ export interface ActiveTheme {
   readonly presetId: ThemePresetId;
   readonly variant: ResolvedTheme;
   readonly tokens: ThemeTokens;
+  /** The code theme in force: the preset's, unless the user chose one. */
   readonly syntaxTheme: SyntaxThemeId;
 }
 
 const STYLE_ELEMENT_ID = "pi-theme";
 // Remembers the last theme so the next launch paints it before state loads.
 const LAST_THEME_KEY = "pi-gui.last-theme";
+const LAST_CODE_THEME_KEY = "pi-gui.last-code-theme";
 
-let active: ActiveTheme = createActiveTheme("default", "light");
+let active: ActiveTheme = createActiveTheme("default", "light", undefined);
 const listeners = new Set<() => void>();
 
-export function applyTheme(presetId: ThemePresetId, variant: ResolvedTheme): void {
-  if (active.presetId !== presetId || active.variant !== variant || !styleElement()) {
-    active = createActiveTheme(presetId, variant);
+export function applyTheme(
+  presetId: ThemePresetId,
+  variant: ResolvedTheme,
+  codeThemeByVariant?: CodeThemeByVariant,
+): void {
+  const syntaxTheme = codeThemeFor(presetId, variant, codeThemeByVariant);
+  if (
+    active.presetId !== presetId ||
+    active.variant !== variant ||
+    active.syntaxTheme !== syntaxTheme ||
+    !styleElement()
+  ) {
+    active = createActiveTheme(presetId, variant, codeThemeByVariant);
     writeTokens(active);
     for (const listener of listeners) listener();
   }
   try {
     localStorage.setItem(LAST_THEME_KEY, `${presetId}:${variant}`);
+    localStorage.setItem(LAST_CODE_THEME_KEY, JSON.stringify(codeThemeByVariant ?? {}));
   } catch {
     // Storage can be unavailable; the next launch then starts from Default.
   }
+}
+
+/** Writes the preference that `tab-size` reads, shared by every code surface. */
+export function applyCodeTabSize(size: number): void {
+  document.documentElement.style.setProperty("--code-tab-size", String(size));
 }
 
 /** Applies the theme saved by the previous launch, or Default light. */
@@ -54,6 +74,7 @@ export function applyLastTheme(): void {
   applyTheme(
     isThemePresetId(presetId) ? presetId : "default",
     variant === "dark" ? "dark" : "light",
+    lastCodeTheme(),
   );
 }
 
@@ -72,12 +93,30 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
-function createActiveTheme(presetId: ThemePresetId, variant: ResolvedTheme): ActiveTheme {
+function lastCodeTheme(): CodeThemeByVariant | undefined {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(LAST_CODE_THEME_KEY) ?? "{}");
+    if (typeof saved !== "object" || saved === null) return undefined;
+    const record = saved as Record<string, unknown>;
+    return {
+      ...(isSyntaxThemeId(record.light) ? { light: record.light } : {}),
+      ...(isSyntaxThemeId(record.dark) ? { dark: record.dark } : {}),
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+function createActiveTheme(
+  presetId: ThemePresetId,
+  variant: ResolvedTheme,
+  codeThemeByVariant: CodeThemeByVariant | undefined,
+): ActiveTheme {
   return {
     presetId,
     variant,
     tokens: themeTokensFor(presetId, variant),
-    syntaxTheme: themePreset(presetId).variants[variant].syntaxTheme,
+    syntaxTheme: codeThemeFor(presetId, variant, codeThemeByVariant),
   };
 }
 

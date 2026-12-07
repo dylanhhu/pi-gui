@@ -3,6 +3,8 @@ import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { MermaidDiagram } from "./mermaid-diagram";
 import { isMermaidCodeClassName } from "./mermaid-sizing";
+import { HighlightedCodeBlock } from "../../ui/highlighted-code-block";
+import { languageForFence } from "../../ui/syntax-highlight";
 import {
   remarkWorkspaceFileLines,
   workspaceFileLineFromAnchorProps,
@@ -20,7 +22,13 @@ function markdownComponents(
       if (isMermaidCodeClassName(className)) {
         return <MermaidDiagram code={code} />;
       }
-      return <code className={className}>{code}</code>;
+      return (
+        <HighlightedCodeBlock
+          className={className}
+          code={code}
+          language={fenceLanguage(className)}
+        />
+      );
     },
     pre: ({ children }) => {
       if (hasMermaidChild(children)) {
@@ -60,6 +68,12 @@ function markdownComponents(
 }
 
 const PLAIN_MARKDOWN_COMPONENTS = markdownComponents();
+
+/** `language-ts` on a fence, mapped to the Shiki grammar that can colour it. */
+function fenceLanguage(className: string | undefined): string | null {
+  const match = /(?:^|\s)language-([^\s]+)/.exec(className ?? "");
+  return languageForFence(match?.[1]);
+}
 
 function hasMermaidChild(children: ReactNode): boolean {
   return Children.toArray(children).some(

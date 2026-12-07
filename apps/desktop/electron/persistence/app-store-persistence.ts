@@ -14,12 +14,19 @@ import type {
   ThreadGrouping,
 } from "../../contracts/desktop-state";
 import {
+  isCodeTabSize,
   isThemeMode,
   isThemePresetId,
+  type CodeTabSize,
   isThreadGrouping,
   isComposerRunDelivery,
 } from "../../contracts/desktop-state";
 import type { ExtensionFlagValues } from "@pi-gui/session-driver";
+import {
+  isSyntaxThemeId,
+  type CodeThemeByVariant,
+  type SyntaxThemeId,
+} from "../../contracts/theme";
 import type { ModelSettingsSnapshot } from "@pi-gui/session-driver/runtime-types";
 import { readJsonWithBackup, writeFileAtomicQueued } from "./atomic-file-write";
 import { decodeAttachments } from "./attachment-store";
@@ -29,7 +36,7 @@ import { decodeTaskWorkbenchTemplate, type TaskWorkbenchTemplate } from "../../c
 
 export interface PersistedUiState {
   readonly version?:
-    2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19;
+    2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20;
   readonly taskWorkbenchTemplatesBySession?: Record<string, TaskWorkbenchTemplate>;
   readonly selectedWorkspaceId?: string;
   readonly selectedSessionId?: string;
@@ -66,6 +73,9 @@ export interface PersistedUiState {
   readonly enableTransparency?: boolean;
   readonly themeMode?: ThemeMode;
   readonly themePresetId?: ThemePresetId;
+  readonly codeTabSize?: CodeTabSize;
+  /** Syntax theme chosen for code, per app variant; a missing variant follows the preset. */
+  readonly codeThemeByVariant?: CodeThemeByVariant;
   readonly orchestrationChildren?: readonly OrchestrationChildThread[];
 }
 
@@ -148,6 +158,8 @@ export function decodePersistedUiState(parsed: unknown): LegacyPersistedUiState 
       typeof candidate.enableTransparency === "boolean" ? candidate.enableTransparency : undefined,
     themeMode: toThemeMode(candidate.themeMode),
     themePresetId: toThemePresetId(candidate.themePresetId),
+    codeTabSize: toCodeTabSize(candidate.codeTabSize),
+    codeThemeByVariant: toCodeThemeByVariant(candidate.codeThemeByVariant),
     orchestrationChildren: toPersistedOrchestrationChildren(candidate.orchestrationChildren),
     composerAttachmentsBySession: toObjectArrayRecord(candidate.composerAttachmentsBySession),
     transcripts: toObjectArrayRecord(candidate.transcripts),
@@ -161,7 +173,7 @@ export async function writePersistedUiState(
   const serialized = `${JSON.stringify(
     {
       ...payload,
-      version: 19,
+      version: 20,
     } satisfies PersistedUiState,
     null,
     2,
@@ -170,7 +182,7 @@ export async function writePersistedUiState(
   await writeFileAtomicQueued(uiStateFilePath, serialized, decodePersistedUiState, {
     preserveExistingAs: (validated) => {
       const existing = validated as LegacyPersistedUiState;
-      if (existing.version === 19) return undefined;
+      if (existing.version === 20) return undefined;
       return join(
         dirname(uiStateFilePath),
         `${basename(uiStateFilePath, ".json")}.pre-workbench-v${existing.version ?? "legacy"}.${randomUUID()}.json`,
@@ -244,6 +256,8 @@ function validateUiState(value: unknown): Record<string, unknown> {
       "enableTransparency",
       "themeMode",
       "themePresetId",
+      "codeTabSize",
+      "codeThemeByVariant",
       "orchestrationChildren",
       "composerAttachmentsBySession",
       "transcripts",
@@ -301,6 +315,13 @@ function validateUiState(value: unknown): Record<string, unknown> {
   optional(root, "composerRunDelivery", isComposerRunDelivery);
   optional(root, "themeMode", isThemeMode);
   optional(root, "themePresetId", isThemePresetId);
+  optional(root, "codeTabSize", isCodeTabSize);
+  if (root.codeThemeByVariant !== undefined) {
+    const variants = objectRecord(root.codeThemeByVariant) ?? fail("codeThemeByVariant");
+    knownKeys(variants, ["light", "dark"], "codeThemeByVariant");
+    for (const variant of ["light", "dark"])
+      optional(variants, variant, isSyntaxThemeId, `codeThemeByVariant.${variant}`);
+  }
   optional(root, "modelSettingsScopeMode", (v) => v === "per-repo" || v === "app-global");
   if (root.notificationPreferences !== undefined) {
     const preferences =
@@ -546,6 +567,21 @@ function toThemePresetId(value: unknown): ThemePresetId | undefined {
   return isThemePresetId(value) ? value : undefined;
 }
 
+function toCodeTabSize(value: unknown): CodeTabSize | undefined {
+  return isCodeTabSize(value) ? value : undefined;
+}
+
+function toCodeThemeByVariant(value: unknown): CodeThemeByVariant | undefined {
+  const record = objectRecord(value);
+  if (!record) return undefined;
+  const byVariant: { light?: SyntaxThemeId; dark?: SyntaxThemeId } = {};
+  for (const variant of ["light", "dark"] as const) {
+    const themeId = record[variant];
+    if (isSyntaxThemeId(themeId)) byVariant[variant] = themeId;
+  }
+  return Object.keys(byVariant).length > 0 ? byVariant : undefined;
+}
+
 function toAppView(value: unknown): AppView | undefined {
   return value === "threads" ||
     value === "new-thread" ||
@@ -558,7 +594,7 @@ function toAppView(value: unknown): AppView | undefined {
 }
 
 function toPersistedVersion(value: unknown): NonNullable<PersistedUiState["version"]> | undefined {
-  return typeof value === "number" && Number.isInteger(value) && value >= 2 && value <= 19
+  return typeof value === "number" && Number.isInteger(value) && value >= 2 && value <= 20
     ? (value as NonNullable<PersistedUiState["version"]>)
     : undefined;
 }

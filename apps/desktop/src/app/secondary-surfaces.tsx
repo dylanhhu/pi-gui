@@ -9,10 +9,12 @@ import {
 import type { RuntimeSnapshot } from "@pi-gui/session-driver/runtime-types";
 import type {
   AppView,
+  CodeTabSize,
   ComposerRunDelivery,
   DesktopAppState,
   WorkspaceRecord,
 } from "../../contracts/desktop-state";
+import type { ResolvedTheme, SyntaxThemeId } from "../../contracts/theme";
 import { updateSnapshot } from "./desktop-app-state";
 import { getEffectiveModelRuntime } from "../features/settings/model-settings";
 import {
@@ -335,6 +337,20 @@ export function SecondarySurfaces({
     );
   };
 
+  const handleSetCodeTabSize = (size: CodeTabSize) => {
+    void updateSnapshot(setSnapshot, () => api.setCodeTabSize(size)).catch((error: unknown) => {
+      console.error("[renderer] setCodeTabSize failed", error);
+    });
+  };
+
+  const handleSetCodeTheme = (variant: ResolvedTheme, themeId: SyntaxThemeId | null) => {
+    void updateSnapshot(setSnapshot, () => api.setCodeTheme(variant, themeId)).catch(
+      (error: unknown) => {
+        console.error("[renderer] setCodeTheme failed", error);
+      },
+    );
+  };
+
   const handleSetNotificationPreferences = (
     preferences: Partial<DesktopAppState["notificationPreferences"]>,
   ) => {
@@ -504,6 +520,8 @@ export function SecondarySurfaces({
           instructionsEditor={instructionsEditor}
           themeMode={snapshot.themeMode}
           themePresetId={snapshot.themePresetId}
+          codeTabSize={snapshot.codeTabSize}
+          codeThemeByVariant={snapshot.codeThemeByVariant}
           enableTransparency={snapshot.enableTransparency}
           onLoginProvider={handleLoginProvider}
           onSelectSection={onSelectSettingsSection}
@@ -523,6 +541,8 @@ export function SecondarySurfaces({
           onSetScopedModelPatterns={handleSetScopedModelPatterns}
           onSetThemeMode={handleSetThemeMode}
           onSetThemePresetId={handleSetThemePresetId}
+          onSetCodeTabSize={handleSetCodeTabSize}
+          onSetCodeTheme={handleSetCodeTheme}
           onSetThinkingLevel={handleSetThinkingLevel}
           onToggleSkillCommands={handleToggleSkillCommands}
           mcpActions={mcpActions}

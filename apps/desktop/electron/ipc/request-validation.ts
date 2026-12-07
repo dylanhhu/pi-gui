@@ -7,9 +7,11 @@ import type { ExtensionActionRequest } from "../../contracts/extension-actions";
 import type { NavigateSessionTreeOptions } from "@pi-gui/session-driver/types";
 import type { RuntimeSettingsSnapshot } from "@pi-gui/session-driver/runtime-types";
 import {
+  isCodeTabSize,
   isThemeMode,
   isThemePresetId,
   type AppView,
+  type CodeTabSize,
   type ComposerAttachment,
   type CreateSessionInput,
   type CreateWorktreeInput,
@@ -29,6 +31,7 @@ import {
   isComposerRunDelivery,
   isThreadGrouping,
 } from "../../contracts/desktop-state";
+import { isSyntaxThemeId, type ResolvedTheme, type SyntaxThemeId } from "../../contracts/theme";
 import type {
   AgentInstructionsSaveInput,
   CustomProviderConfig,
@@ -181,6 +184,28 @@ export function expectThemeMode(value: unknown, name = "mode"): ThemeMode {
 export function expectThemePresetId(value: unknown, name = "presetId"): ThemePresetId {
   if (!isThemePresetId(value)) {
     throw new TypeError(`${name} must be a supported theme preset`);
+  }
+  return value;
+}
+
+export function expectCodeTabSize(value: unknown, name = "size"): CodeTabSize {
+  if (!isCodeTabSize(value)) {
+    throw new TypeError(`${name} must be a supported code tab size`);
+  }
+  return value;
+}
+
+export function expectCodeThemeId(value: unknown, name = "themeId"): SyntaxThemeId | null {
+  if (value === null) return null;
+  if (!isSyntaxThemeId(value)) {
+    throw new TypeError(`${name} must be a supported code theme`);
+  }
+  return value;
+}
+
+export function expectResolvedTheme(value: unknown, name = "variant"): ResolvedTheme {
+  if (value !== "light" && value !== "dark") {
+    throw new TypeError(`${name} must be light or dark`);
   }
   return value;
 }

@@ -15,6 +15,7 @@ export type SessionStatus = "idle" | "running" | "failed";
 export type { SessionRole, TimelineToolCall, TranscriptMessage } from "./timeline-types";
 import type { TranscriptMessage } from "./timeline-types";
 import type { ScheduledTaskRecord } from "./scheduled-tasks";
+import type { CodeThemeByVariant } from "./theme";
 export type {
   CreateScheduledTaskInput,
   ScheduledTaskFilter,
@@ -41,6 +42,9 @@ export const themePresetIds = [
   "vscode",
 ] as const;
 export type ThemePresetId = (typeof themePresetIds)[number];
+/** Tab widths offered for code blocks and the file editor. */
+export const codeTabSizes = [2, 4, 8] as const;
+export type CodeTabSize = (typeof codeTabSizes)[number];
 export type ModelSettingsScopeMode = "app-global" | "per-repo";
 export type ThreadGrouping = "time" | "workspace";
 
@@ -54,6 +58,10 @@ export function isThemeMode(value: unknown): value is ThemeMode {
 
 export function isThemePresetId(value: unknown): value is ThemePresetId {
   return typeof value === "string" && themePresetIds.includes(value as ThemePresetId);
+}
+
+export function isCodeTabSize(value: unknown): value is CodeTabSize {
+  return codeTabSizes.includes(value as CodeTabSize);
 }
 export type ComposerDraftSyncSource =
   | "state"
@@ -555,6 +563,10 @@ export interface DesktopAppState {
   readonly globalModelSettings: ModelSettingsSnapshot;
   readonly themeMode: ThemeMode;
   readonly themePresetId: ThemePresetId;
+  /** Tab width for code blocks, the file editor, and diffs. */
+  readonly codeTabSize: CodeTabSize;
+  /** Per-variant syntax theme override; a missing variant follows the preset. */
+  readonly codeThemeByVariant: CodeThemeByVariant;
   readonly sidebarCollapsed: boolean;
   readonly threadGrouping: ThreadGrouping;
   /** Folder groups the user collapsed in the sidebar, by workspace id. */
@@ -617,6 +629,8 @@ export function createEmptyDesktopAppState(): DesktopAppState {
     },
     themeMode: "system",
     themePresetId: "default",
+    codeTabSize: 4,
+    codeThemeByVariant: {},
     sidebarCollapsed: false,
     threadGrouping: "time",
     collapsedWorkspaceIds: [],

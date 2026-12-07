@@ -63,6 +63,9 @@ import {
   expectString,
   expectStringArray,
   expectTerminalSize,
+  expectCodeTabSize,
+  expectCodeThemeId,
+  expectResolvedTheme,
   expectThemeMode,
   expectThemePresetId,
   expectThreadGrouping,
@@ -83,6 +86,8 @@ type StateOwner = Pick<
   | "setWorkspaceCollapsed"
   | "setThemeMode"
   | "setThemePresetId"
+  | "setCodeTabSize"
+  | "setCodeTheme"
 >;
 
 type WorkspaceOwner = Pick<
@@ -319,6 +324,15 @@ export function registerDesktopIpc({
   ipcMain.handle(desktopIpc.setThemePresetId, (event, rawPresetId: unknown) => {
     const presetId = expectThemePresetId(rawPresetId);
     return run(event, () => owners.state.setThemePresetId(presetId));
+  });
+  ipcMain.handle(desktopIpc.setCodeTabSize, (event, rawSize: unknown) => {
+    const size = expectCodeTabSize(rawSize);
+    return run(event, () => owners.state.setCodeTabSize(size));
+  });
+  ipcMain.handle(desktopIpc.setCodeTheme, (event, rawVariant: unknown, rawThemeId: unknown) => {
+    const variant = expectResolvedTheme(rawVariant);
+    const themeId = expectCodeThemeId(rawThemeId);
+    return run(event, () => owners.state.setCodeTheme(variant, themeId));
   });
   ipcMain.handle(desktopIpc.openExternal, (event, rawUrl: unknown) => {
     windows.windowForSender(event.sender);
