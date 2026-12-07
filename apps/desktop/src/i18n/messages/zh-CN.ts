@@ -140,6 +140,7 @@ export const zhCN: Partial<Messages> = {
   "settings.nav.providers": "提供方",
   "settings.nav.models": "模型",
   "settings.nav.mcp": "MCP 服务器",
+  "settings.nav.instructions": "指令",
   "settings.nav.customize": "技能与扩展",
   "settings.group.app": "应用",
   "settings.group.agent": "智能体",
@@ -151,6 +152,24 @@ export const zhCN: Partial<Messages> = {
   "settings.section.providers.description": "为 {workspace} 连接提供方并管理认证。",
   "settings.section.models.description": "选择默认模型，以及哪些模型会出现在选择器中。",
   "settings.section.mcp.description": "添加、移除并切换 pi 在每个会话中连接的 MCP 服务器。",
+  "settings.section.instructions.description": "pi 在每个工作区的每个会话中加入的指令。",
+  "settings.instructions.pathPending": "你的 agent 目录",
+  "settings.instructions.groupFile": "智能体指令",
+  "settings.instructions.groupFile.description":
+    "pi 会把此文件读入每个工作区的每个会话。项目中的 AGENTS.md 会叠加在它之上。",
+  "settings.instructions.fallbackFile":
+    "pi 会从你的 agent 目录加载 {fileName}，所以此页面编辑的是该文件，而不是 AGENTS.md。",
+  "settings.instructions.tooLarge": "{fileName} 超过 1 MB，无法在此编辑。请改用编辑器打开它。",
+  "settings.instructions.readError": "无法读取 {fileName}：{error}",
+  "settings.instructions.editor.label": "智能体指令",
+  "settings.instructions.editor.placeholder": "pi 在每个会话中加入的指令。",
+  "settings.instructions.status.unsaved": "未保存的更改",
+  "settings.instructions.status.saved": "已保存",
+  "settings.instructions.status.reloadDeferred":
+    "已保存。部分已打开的会话未能重新加载，它们会在重新打开时使用新文本。",
+  "settings.instructions.action.reload": "还原",
+  "settings.instructions.action.save": "保存",
+  "settings.instructions.discard": "放弃未保存的指令更改？",
   "settings.general.groupAgent": "智能体",
   "settings.general.modelScope.title": "模型设置范围",
   "settings.general.modelScope.description":

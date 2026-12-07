@@ -64,6 +64,37 @@ export async function writeFileAtomicQueued(
   });
 }
 
+/**
+ * Write a text file durably via temp-file + rename, serializing concurrent writes
+ * to the same path. Unlike {@link writeFileAtomicQueued} this is for user-authored
+ * documents rather than the app's JSON state: it neither validates nor recovers a
+ * previous version, so it never leaves a `.bak` sibling beside the user's file.
+ */
+export async function writeTextFileAtomicQueued(filePath: string, contents: string): Promise<void> {
+  await enqueueWrite(filePath, async () => {
+    const dir = dirname(filePath);
+    await mkdir(dir, { recursive: true });
+    const tmpPath = `${filePath}.${process.pid}.${randomUUID()}.tmp`;
+
+    const handle = await open(tmpPath, "w");
+    try {
+      await handle.writeFile(contents, "utf8");
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+
+    try {
+      await renameReplace(tmpPath, filePath);
+    } catch (error) {
+      await cleanupTempFile(tmpPath);
+      throw error;
+    }
+
+    await fsyncDir(dir);
+  });
+}
+
 export interface AtomicReadResult<T> {
   /** Parsed value, or undefined when neither the primary nor the backup was usable. */
   readonly value: T | undefined;

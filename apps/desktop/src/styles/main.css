@@ -1969,6 +1969,46 @@
   gap: var(--space-8);
 }
 
+/* A settings page that is a single document fills the surface height; the outer
+   content padding supplies the air below it. */
+.canvas--fill {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: auto;
+}
+
+.settings-view--fill {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  padding-bottom: 0;
+}
+
+.settings-view--fill .settings-grid,
+.settings-view--fill .settings-section,
+.settings-view--fill .settings-group,
+.settings-view--fill .settings-row--stacked {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.settings-view--fill .settings-grid {
+  gap: var(--space-8);
+}
+
+.settings-view--fill .settings-section {
+  gap: 10px;
+}
+
+.settings-view--fill .settings-instructions__editor-shell {
+  flex: 1 1 auto;
+}
+
 .settings-section {
   display: grid;
   gap: 10px;
@@ -2068,6 +2108,190 @@
   font-size: 12px;
   color: var(--muted-soft);
   overflow-wrap: anywhere;
+}
+
+/* A row whose content is a document rather than a label and control. */
+.settings-row--stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.settings-instructions__editor-shell {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  background: var(--surface-muted);
+  overflow: hidden;
+}
+
+.settings-instructions__editor-shell:focus-within {
+  border-color: var(--focus-ring-border);
+  box-shadow: var(--focus-ring);
+}
+
+/* Styled copy of the source, behind the textarea. The transparent textarea owns
+   the caret and selection; this layer owns what the user reads. */
+.settings-instructions__highlight {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  overflow: hidden;
+  padding: 12px 14px;
+  color: var(--text-strong);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
+.settings-instructions__highlight-content {
+  will-change: transform;
+}
+
+.settings-instructions__editor {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 220px;
+  padding: 12px 14px;
+  border: 0;
+  background: transparent;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  caret-color: var(--text-strong);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  /* The native grip sits inside the rounded corner and reads as a stray glyph. */
+  resize: none;
+}
+
+.settings-instructions__editor:focus-visible {
+  box-shadow: none;
+}
+
+.settings-instructions__editor::placeholder {
+  color: var(--muted-soft);
+  -webkit-text-fill-color: var(--muted-soft);
+  opacity: 1;
+}
+
+/* Translucent, so the styled source stays readable through a selection. */
+.settings-instructions__editor::selection {
+  background: var(--accent-tint-bg-strong);
+}
+
+.settings-instructions__editor-shell--plain .settings-instructions__editor {
+  color: var(--text-strong);
+  -webkit-text-fill-color: currentColor;
+}
+
+.settings-instructions__path {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--muted-soft);
+  overflow-wrap: anywhere;
+}
+
+.settings-instructions__editor-shell[data-disabled="true"] {
+  opacity: 0.6;
+}
+
+/* Markdown source styling. Only color and weight change: the copy keeps its
+   characters and advances, so the caret always sits on the glyph it edits. */
+.md-source-h1,
+.md-source-h2 {
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+.md-source-h3,
+.md-source-h4,
+.md-source-h5,
+.md-source-h6 {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.md-source-strong {
+  font-weight: 700;
+}
+
+.md-source-em {
+  font-style: italic;
+}
+
+.md-source-code {
+  border-radius: 3px;
+  background: var(--code-inline-bg);
+  color: var(--code-ink);
+}
+
+/* Each delimiter span would otherwise paint its own rounded bubble beside the
+   content one. Keep backticks as plain dim punctuation around a single bubble. */
+.md-source-code.md-source-mark {
+  background: transparent;
+}
+
+.md-source-code-block {
+  color: var(--code-ink);
+}
+
+.md-source-link {
+  color: var(--accent);
+}
+
+.md-source-url {
+  color: var(--muted-soft);
+}
+
+/* Declared last: markers keep their dim color inside every other token. */
+.md-source-mark {
+  color: var(--muted-soft);
+}
+
+.settings-instructions__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 28px;
+}
+
+.settings-instructions__footer .settings-row__description {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The row's quiet pill styling outranks .button--primary, so Save restates it. */
+.settings-instructions__footer .button--primary {
+  background: var(--button-primary-bg);
+  border-color: var(--button-primary-border);
+  color: var(--button-primary-ink);
+}
+
+.settings-instructions__footer .button--primary:hover:not(:disabled) {
+  background: var(--button-primary-hover-bg);
+  border-color: var(--button-primary-hover-border);
+}
+
+.settings-instructions__footer .button--primary:disabled {
+  opacity: 1;
+  background: var(--button-primary-disabled-bg);
+  border-color: var(--button-primary-disabled-border);
+  color: var(--button-primary-disabled-ink);
 }
 
 /* ── Settings controls ──────────────────────────────────── */

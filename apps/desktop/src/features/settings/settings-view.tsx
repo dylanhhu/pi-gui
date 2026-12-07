@@ -18,12 +18,14 @@ import type {
 import { useTranslation } from "../../i18n";
 import { SettingsAppearanceSection } from "./settings-appearance-section";
 import { SettingsGeneralSection } from "./settings-general-section";
+import { SettingsInstructionsSection } from "./settings-instructions-section";
 import { type McpSettingsActions, SettingsMcpSection } from "./settings-mcp-section";
 import { SettingsModelsSection } from "./settings-models-section";
 import { SettingsNotificationsSection } from "./settings-notifications-section";
 import { SettingsProvidersSection } from "./settings-providers-section";
 import { type SettingsSection, settingsSectionDefinition } from "./settings-sections";
 import { SettingsShortcutsSection } from "./settings-shortcuts-section";
+import type { AgentInstructionsEditor } from "./use-agent-instructions";
 
 export type { SettingsSection } from "./settings-sections";
 
@@ -42,6 +44,7 @@ interface SettingsViewProps {
   readonly modelSettingsScopeMode: ModelSettingsScopeMode;
   readonly composerRunDelivery: ComposerRunDelivery;
   readonly integratedTerminalShell: string;
+  readonly instructionsEditor: AgentInstructionsEditor;
   readonly themeMode: "system" | "light" | "dark";
   readonly themePresetId: ThemePresetId;
   readonly enableTransparency: boolean;
@@ -84,6 +87,7 @@ export function SettingsView({
   modelSettingsScopeMode,
   composerRunDelivery,
   integratedTerminalShell,
+  instructionsEditor,
   themeMode,
   themePresetId,
   enableTransparency,
@@ -145,9 +149,19 @@ export function SettingsView({
     );
   }
 
+  // The Instructions page is one document: it fills the surface instead of leaving
+  // the page short with dead space below the editor.
+  const fillsHeight = section === "instructions";
+
   return (
-    <section className="canvas">
-      <div className="conversation settings-view">
+    <section className={fillsHeight ? "canvas canvas--fill" : "canvas"}>
+      <div
+        className={
+          fillsHeight
+            ? "conversation settings-view settings-view--fill"
+            : "conversation settings-view"
+        }
+      >
         {header}
 
         <div className="settings-grid">
@@ -203,6 +217,10 @@ export function SettingsView({
 
           {section === "mcp" && workspace ? (
             <SettingsMcpSection actions={mcpActions} workspaceId={workspace.id} />
+          ) : null}
+
+          {section === "instructions" ? (
+            <SettingsInstructionsSection editor={instructionsEditor} />
           ) : null}
 
           {section === "notifications" ? (

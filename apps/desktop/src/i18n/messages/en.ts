@@ -152,6 +152,7 @@ export const en = {
   "settings.nav.providers": "Providers",
   "settings.nav.models": "Models",
   "settings.nav.mcp": "MCP servers",
+  "settings.nav.instructions": "Instructions",
   "settings.nav.customize": "Skills and extensions",
   "settings.group.app": "App",
   "settings.group.agent": "Agent",
@@ -166,6 +167,26 @@ export const en = {
     "Choose the default model and which models appear in pickers.",
   "settings.section.mcp.description":
     "Add, remove and switch the MCP servers pi connects in each thread.",
+  "settings.section.instructions.description":
+    "The instructions pi adds to every thread, in every workspace.",
+  "settings.instructions.pathPending": "your agent directory",
+  "settings.instructions.groupFile": "Agent instructions",
+  "settings.instructions.groupFile.description":
+    "Pi reads this file into every thread, in every workspace. Project AGENTS.md files come on top of it.",
+  "settings.instructions.fallbackFile":
+    "Pi loads {fileName} from your agent directory, so this page edits that file instead of AGENTS.md.",
+  "settings.instructions.tooLarge":
+    "{fileName} is larger than 1 MB, which is too large to edit here. Open it in an editor instead.",
+  "settings.instructions.readError": "Could not read {fileName}: {error}",
+  "settings.instructions.editor.label": "Agent instructions",
+  "settings.instructions.editor.placeholder": "Instructions pi adds to every thread.",
+  "settings.instructions.status.unsaved": "Unsaved changes",
+  "settings.instructions.status.saved": "Saved",
+  "settings.instructions.status.reloadDeferred":
+    "Saved. Some open threads could not reload; they use the new text when they reopen.",
+  "settings.instructions.action.reload": "Revert",
+  "settings.instructions.action.save": "Save",
+  "settings.instructions.discard": "Discard your unsaved instructions changes?",
   "settings.general.groupAgent": "Agent",
   "settings.general.modelScope.title": "Model settings scope",
   "settings.general.modelScope.description":

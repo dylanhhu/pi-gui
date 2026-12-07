@@ -30,6 +30,7 @@ import {
   isThreadGrouping,
 } from "../../contracts/desktop-state";
 import type {
+  AgentInstructionsSaveInput,
   CustomProviderConfig,
   CustomProviderProbeInput,
   McpServerScope,
@@ -401,6 +402,34 @@ export function expectMcpServerScope(value: unknown): McpServerScope {
     throw new TypeError("scope must be global or project");
   }
   return value;
+}
+
+/** Bounds what the renderer may send; the settings module enforces the file's own limit. */
+const AGENT_INSTRUCTIONS_MAX_CHARS = 4_000_000;
+
+export function expectAgentInstructionsSaveInput(value: unknown): AgentInstructionsSaveInput {
+  const record = expectRecord(value, "instructions");
+  for (const key of Object.keys(record)) {
+    if (!["fileName", "contents", "modifiedAtMs"].includes(key)) {
+      throw new TypeError("instructions contains an unsupported field");
+    }
+  }
+  const fileName = expectNonEmptyString(record.fileName, "instructions.fileName");
+  if (fileName.length > 64 || /[/\\]/.test(fileName)) {
+    throw new TypeError("instructions.fileName must name one file in the agent directory");
+  }
+  const contents = expectString(record.contents, "instructions.contents");
+  if (contents.length > AGENT_INSTRUCTIONS_MAX_CHARS) {
+    throw new TypeError("instructions.contents is too large");
+  }
+  const modifiedAtMs = record.modifiedAtMs;
+  if (
+    modifiedAtMs !== undefined &&
+    (typeof modifiedAtMs !== "number" || !Number.isFinite(modifiedAtMs))
+  ) {
+    throw new TypeError("instructions.modifiedAtMs must be a number");
+  }
+  return { fileName, contents, modifiedAtMs: modifiedAtMs as number | undefined };
 }
 
 /** pi's rule for MCP server names (`validateMcpServerConfig` in pi's `core/mcp-servers.js`). */

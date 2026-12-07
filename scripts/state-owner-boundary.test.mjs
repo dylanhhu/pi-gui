@@ -35,6 +35,14 @@ const durableStateOwners = [
       checkpointStore,
     ],
   },
+  {
+    token: /\bwriteTextFileAtomicQueued\b/,
+    name: "writeTextFileAtomicQueued",
+    owners: [
+      "apps/desktop/electron/persistence/atomic-file-write.ts",
+      "apps/desktop/electron/settings/agent-instructions.ts",
+    ],
+  },
 ];
 const productSourceRoots = [
   "apps/desktop/electron",

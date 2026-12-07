@@ -30,6 +30,7 @@ import { registerReviewRequests, type ReviewRequestsOwner } from "./review-reque
 import { mainFrameHandler } from "./main-frame-ipc";
 import { assertComposerAttachmentPixels } from "./composer-attachment-pixels";
 import {
+  expectAgentInstructionsSaveInput,
   expectAppView,
   expectBoolean,
   expectComposerAttachments,
@@ -164,6 +165,8 @@ type SettingsOwner = Pick<
   | "removeMcpServer"
   | "setMcpServerEnabled"
   | "setCodemodeAlwaysOn"
+  | "readAgentInstructions"
+  | "saveAgentInstructions"
   | "setNotificationPreferences"
   | "setThinkingPreferences"
   | "setIntegratedTerminalShell"
@@ -656,6 +659,14 @@ export function registerDesktopIpc({
         ),
       ),
   );
+  ipcMain.handle(desktopIpc.readAgentInstructions, (event) => {
+    windows.windowForSender(event.sender);
+    return owners.settings.readAgentInstructions();
+  });
+  ipcMain.handle(desktopIpc.saveAgentInstructions, (event, rawInput: unknown) => {
+    windows.windowForSender(event.sender);
+    return owners.settings.saveAgentInstructions(expectAgentInstructionsSaveInput(rawInput));
+  });
   ipcMain.handle(
     desktopIpc.respondToHostUiRequest,
     (event, rawWorkspaceId: unknown, rawSessionId: unknown, rawResponse: unknown) =>

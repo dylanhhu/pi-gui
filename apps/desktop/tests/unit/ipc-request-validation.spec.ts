@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import {
+  expectAgentInstructionsSaveInput,
   expectAppView,
   expectComposerRunDelivery,
   expectCreateScheduledTaskInput,
@@ -297,4 +298,46 @@ test("IPC request validation accepts one MCP server shape and a known scope", ()
   );
   expect(expectMcpServerScope("project")).toBe("project");
   expect(() => expectMcpServerScope("extension")).toThrow("scope must be global or project");
+});
+
+test("IPC request validation bounds the instructions save payload", () => {
+  expect(expectAgentInstructionsSaveInput({ fileName: "AGENTS.md", contents: "hello\n" })).toEqual({
+    fileName: "AGENTS.md",
+    contents: "hello\n",
+    modifiedAtMs: undefined,
+  });
+  expect(
+    expectAgentInstructionsSaveInput({
+      fileName: "CLAUDE.md",
+      contents: "",
+      modifiedAtMs: 1_700_000_000_000.5,
+    }),
+  ).toEqual({ fileName: "CLAUDE.md", contents: "", modifiedAtMs: 1_700_000_000_000.5 });
+  expect(() =>
+    expectAgentInstructionsSaveInput({ fileName: "AGENTS.md", contents: "x", extra: true }),
+  ).toThrow("unsupported field");
+  expect(() => expectAgentInstructionsSaveInput({ fileName: "", contents: "x" })).toThrow(
+    "instructions.fileName must not be empty",
+  );
+  for (const fileName of ["../AGENTS.md", "sub/AGENTS.md", "sub\\AGENTS.md"]) {
+    expect(() => expectAgentInstructionsSaveInput({ fileName, contents: "x" })).toThrow(
+      "one file in the agent directory",
+    );
+  }
+  expect(() => expectAgentInstructionsSaveInput({ fileName: "AGENTS.md", contents: 1 })).toThrow(
+    "instructions.contents must be a string",
+  );
+  expect(() =>
+    expectAgentInstructionsSaveInput({
+      fileName: "AGENTS.md",
+      contents: "x".repeat(4_000_001),
+    }),
+  ).toThrow("too large");
+  expect(() =>
+    expectAgentInstructionsSaveInput({
+      fileName: "AGENTS.md",
+      contents: "x",
+      modifiedAtMs: "now",
+    }),
+  ).toThrow("modifiedAtMs must be a number");
 });

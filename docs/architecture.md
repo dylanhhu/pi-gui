@@ -51,6 +51,10 @@ Review marks use a separate validated `reviewed-files.json`, keyed by task, chec
 
 Workspace sync, rename, and removal share a per-workspace mutation queue. The queue covers the full scan and catalog replacement. Focus reconciliation rereads the current workspace inside that queue, preserves its name, and skips a removed workspace. Explicit registration can add a workspace again; background metadata touches cannot. Regression tests cover rename preservation and removal during blocked synchronization.
 
+The Instructions settings page edits pi's own global context file, not app state. [`agent-instructions.ts`](../apps/desktop/electron/settings/agent-instructions.ts) resolves the agent directory the same way as `settings.json` (`PI_CODING_AGENT_DIR`, else `~/.pi/agent`) and picks the first of pi's candidate files in pi's own precedence order (`AGENTS.override.md`, `AGENTS.md`, `AGENTS.MD`, `CLAUDE.md`, `CLAUDE.MD`), so a save never creates an `AGENTS.md` that shadows the file pi was already loading. Reads are capped at 1 MB, and a save is refused when the resolved file changed, appeared or disappeared since the page loaded. Writes go through the text variant of the atomic writer in [atomic-file-write.ts](../apps/desktop/electron/persistence/atomic-file-write.ts), which leaves no `.bak` beside the user's file. A successful save reloads open threads through the driver, since pi reads context files when it builds a thread's runtime.
+
+The page renders Markdown as styled source, not as a preview: a transparent textarea keeps the caret, selection and native editing, while a layer behind it shows the same characters styled from `mdast-util-from-markdown` offsets. Only color and weight change, so the fixed-pitch glyphs keep their advances; the layer copies the textarea's content width and scroll offset so lines wrap identically. Above 64 KB the page falls back to the plain textarea.
+
 ## Pi adapter and contracts
 
 `packages/session-driver` owns portable session contracts, `packages/catalogs` owns catalog contracts and backends, and `packages/pi-sdk-driver` adapts them to upstream Pi. Packages cannot depend on desktop implementation, and catalog code cannot depend back on the Pi adapter. [The host-boundary guard](../scripts/check-host-boundary.mjs) resolves imports, including type-only and dynamic edges, to enforce these directions.
@@ -103,6 +107,7 @@ apps/desktop/
     workbench/           immutable reviews, reviewed marks, turn checkpoint store
     extensions/          registered view hosts, contained assets, narrow host actions
     persistence/         validated UI-state, attachment, and scheduled-task storage
+    settings/            pi's agent-dir context file that Settings edits
     platform/            main-only platform adapters
   src/
     app/                 screen composition

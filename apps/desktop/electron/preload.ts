@@ -19,6 +19,9 @@ import {
   type McpServerScope,
   type McpServersSnapshot,
   type NewMcpServerInput,
+  type AgentInstructionsSaveInput,
+  type AgentInstructionsSaveResult,
+  type AgentInstructionsSnapshot,
   type ChangedFilesResult,
   type DesktopNotificationPermissionStatus,
   type WorkspaceFilePreview,
@@ -440,6 +443,13 @@ contextBridge.exposeInMainWorld("piApp", {
       workspaceId,
       alwaysOn,
     ) as Promise<DesktopAppState>,
+  readAgentInstructions: () =>
+    ipcRenderer.invoke(desktopIpc.readAgentInstructions) as Promise<AgentInstructionsSnapshot>,
+  saveAgentInstructions: (input: AgentInstructionsSaveInput) =>
+    ipcRenderer.invoke(
+      desktopIpc.saveAgentInstructions,
+      input,
+    ) as Promise<AgentInstructionsSaveResult>,
   respondToHostUiRequest: (workspaceId: string, sessionId: string, response: HostUiResponse) =>
     ipcRenderer.invoke(
       desktopIpc.respondToHostUiRequest,

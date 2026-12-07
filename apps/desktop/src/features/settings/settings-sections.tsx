@@ -3,6 +3,7 @@ import { translate, type MessageKey, type Translate } from "../../i18n";
 import {
   BellIcon,
   ExtensionIcon,
+  FileIcon,
   KeyboardIcon,
   ModelIcon,
   PlugIcon,
@@ -101,6 +102,23 @@ export const SETTINGS_SECTIONS = [
     keywords: ["mcp", "mcp.json", "model context protocol", "servers", "code mode", "codemode"],
     descriptionKey: "settings.section.mcp.description",
     needsWorkspace: true,
+  },
+  {
+    id: "instructions",
+    titleKey: "settings.nav.instructions",
+    groupKey: "settings.group.agent",
+    icon: <FileIcon />,
+    keywords: [
+      "agents.md",
+      "agents.override.md",
+      "claude.md",
+      "instructions",
+      "context",
+      "prompt",
+      "memory",
+    ],
+    descriptionKey: "settings.section.instructions.description",
+    needsWorkspace: false,
   },
 ] as const satisfies readonly SettingsSectionDefinition[];
 

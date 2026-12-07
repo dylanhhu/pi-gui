@@ -109,6 +109,42 @@ export type NewMcpServerInput = { readonly name: string; readonly description?: 
   { readonly command: string; readonly args: readonly string[] } | { readonly url: string }
 );
 
+/** The agent-dir context file Settings creates when none exists yet. */
+export const DEFAULT_AGENT_INSTRUCTIONS_FILE_NAME = "AGENTS.md";
+
+/** The context file pi loads from its agent directory, as the Instructions page shows it. */
+export interface AgentInstructionsSnapshot {
+  /** The file Settings edits, with the home directory shown as `~`. */
+  readonly path: string;
+  /** Its name in the agent directory: `AGENTS.md` unless pi loads an override or fallback. */
+  readonly fileName: string;
+  readonly contents: string;
+  readonly exists: boolean;
+  /** `mtimeMs` of the bytes below; saving refuses if the file changed since. */
+  readonly modifiedAtMs?: number;
+  /** The file exceeds the editor's size limit; `contents` is empty and saving is refused. */
+  readonly tooLarge: boolean;
+  /** Why an existing file could not be read. */
+  readonly readError?: string;
+}
+
+export interface AgentInstructionsSaveInput {
+  /** The file the page loaded; main refuses if pi would now load a different one. */
+  readonly fileName: string;
+  readonly contents: string;
+  /** Omitted for a file that did not exist when the page loaded. */
+  readonly modifiedAtMs?: number;
+}
+
+export interface AgentInstructionsSaveResult {
+  readonly saved: boolean;
+  readonly error?: string;
+  /** Readable again after a successful save. */
+  readonly snapshot?: AgentInstructionsSnapshot;
+  /** Some open threads could not reload; they pick up the text when they reopen. */
+  readonly reloadDeferred: boolean;
+}
+
 export const desktopIpc = {
   extensionViewOpenFile: "pi-gui:extension-view-open-file",
   listExtensionViews: "pi-gui:list-extension-views",
@@ -188,6 +224,8 @@ export const desktopIpc = {
   removeMcpServer: "pi-gui:remove-mcp-server",
   setMcpServerEnabled: "pi-gui:set-mcp-server-enabled",
   setCodemodeAlwaysOn: "pi-gui:set-codemode-always-on",
+  readAgentInstructions: "pi-gui:read-agent-instructions",
+  saveAgentInstructions: "pi-gui:save-agent-instructions",
   respondToHostUiRequest: "pi-gui:respond-to-host-ui-request",
   setNotificationPreferences: "pi-gui:set-notification-preferences",
   setThinkingPreferences: "pi-gui:set-thinking-preferences",
@@ -833,6 +871,8 @@ export interface PiDesktopApi {
     enabled: boolean,
   ): Promise<DesktopAppState>;
   setCodemodeAlwaysOn(workspaceId: string, alwaysOn: boolean): Promise<DesktopAppState>;
+  readAgentInstructions(): Promise<AgentInstructionsSnapshot>;
+  saveAgentInstructions(input: AgentInstructionsSaveInput): Promise<AgentInstructionsSaveResult>;
   respondToHostUiRequest(
     workspaceId: string,
     sessionId: string,

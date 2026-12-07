@@ -28,6 +28,7 @@ import {
 } from "../features/settings/settings-sections";
 import { SettingsSelect } from "../features/settings/settings-controls";
 import type { McpSettingsActions } from "../features/settings/settings-mcp-section";
+import { useAgentInstructions } from "../features/settings/use-agent-instructions";
 import { useTranslation } from "../i18n";
 import { SecondarySurface } from "./secondary-surface";
 
@@ -397,6 +398,22 @@ export function SecondarySurfaces({
 
   const customizeTab = activeView === "settings" ? undefined : activeView;
   const customizeWorkspace = customizeTab === "extensions" ? extensionsWorkspace : skillsWorkspace;
+
+  // Reads the agent-dir context file only while Settings is open, and keeps an
+  // unsaved draft across Settings pages and the Customize tabs.
+  const instructionsEditor = useAgentInstructions(api, !customizeTab);
+
+  /** Leaving Settings with an unsaved draft asks first; Back is the normal exit. */
+  const leaveSurface = () => {
+    if (
+      instructionsEditor.dirty &&
+      !instructionsEditor.pending &&
+      !window.confirm(t("settings.instructions.discard"))
+    ) {
+      return;
+    }
+    onBack();
+  };
   const workspacePicker = (
     value: WorkspaceRecord | undefined,
     onChange: (workspaceId: string) => void,
@@ -417,7 +434,7 @@ export function SecondarySurfaces({
     <SecondarySurface
       activeNavId={customizeTab ? CUSTOMIZE_SECTION_ID : settingsSection}
       navItems={navItems}
-      onBack={onBack}
+      onBack={leaveSurface}
       onSelectNav={(id) => {
         if (id === CUSTOMIZE_SECTION_ID) {
           if (!customizeTab) onSelectView("skills");
@@ -484,6 +501,7 @@ export function SecondarySurfaces({
           modelSettingsScopeMode={snapshot.modelSettingsScopeMode}
           composerRunDelivery={snapshot.composerRunDelivery}
           integratedTerminalShell={snapshot.integratedTerminalShell}
+          instructionsEditor={instructionsEditor}
           themeMode={snapshot.themeMode}
           themePresetId={snapshot.themePresetId}
           enableTransparency={snapshot.enableTransparency}

@@ -4,8 +4,8 @@ import type { ExtensionFlagValues, SessionSchemaInfo } from "@pi-gui/session-dri
 import type { BrowserWindow } from "electron";
 import { randomUUID } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
-import { homedir, hostname } from "node:os";
-import { join, resolve, sep } from "node:path";
+import { hostname } from "node:os";
+import { join, resolve } from "node:path";
 import {
   applyHostUiRequestToExtensionUiState,
   type GenerateThreadTitleOptions,
@@ -119,6 +119,9 @@ import {
   transcriptImageResponse,
 } from "./app-store-utils";
 import type {
+  AgentInstructionsSaveInput,
+  AgentInstructionsSaveResult,
+  AgentInstructionsSnapshot,
   CustomProviderConfig,
   McpServerScope,
   McpServersSnapshot,
@@ -129,6 +132,11 @@ import { decodeTaskWorkbenchTemplate, type TaskWorkbenchTemplate } from "../../c
 import { composerImageSavedSkipMessage } from "../../contracts/composer-attachments";
 import { extensionToolLabels } from "../../contracts/tool-labels";
 import { quarantinePersistedComposerAttachments } from "../ipc/composer-attachment-pixels";
+import {
+  AgentInstructionsStore,
+  resolveAgentDir,
+  withHomeAsTilde,
+} from "../settings/agent-instructions";
 import { SessionStateMap, type QueuedComposerEditState } from "../conversation/session-state-map";
 import {
   createEmptyExtensionUiState,
@@ -256,6 +264,7 @@ export class DesktopAppStore {
   private readonly sessionSchemaInfoCache = new Map<string, SessionSchemaInfo>();
   private readonly sessionSchemaInfoInFlight = new Set<string>();
   private readonly driver: PiSdkDriver;
+  private readonly agentInstructions = new AgentInstructionsStore(resolveAgentDir());
   private readonly catalogStore: JsonCatalogStore;
   private readonly worktreeManager: GitWorktreeManager;
   private readonly worktreeRoot: string;
@@ -1983,6 +1992,31 @@ export class DesktopAppStore {
         ? state
         : this.withError("Some open threads could not reload; they get code mode when reopened.");
     });
+  }
+
+  /** The context file pi loads from the agent directory, read fresh each time. */
+  async readAgentInstructions(): Promise<AgentInstructionsSnapshot> {
+    await this.initialize();
+    return this.agentInstructions.read();
+  }
+
+  /**
+   * pi reads context files when it builds a thread's runtime, so open threads reload
+   * after a save (as `/reload` does): every workspace's, since the agent-dir file
+   * applies to all of them. A thread mid-turn reloads when the turn ends.
+   */
+  async saveAgentInstructions(
+    input: AgentInstructionsSaveInput,
+  ): Promise<AgentInstructionsSaveResult> {
+    await this.initialize();
+    const result = await this.agentInstructions.write(input);
+    if (!result.saved) {
+      return result;
+    }
+    const reloaded = await this.reloadOpenSessions(
+      this.state.workspaces.map((workspace) => workspace.id),
+    );
+    return { ...result, reloadDeferred: !reloaded };
   }
 
   /**
@@ -5000,13 +5034,6 @@ function isSessionLeasedError(error: unknown): error is SessionLeasedError {
   );
 }
 
-/**
- * Path to pi's global settings file, mirroring the runtime's own resolution
- * (`getAgentDir()/settings.json`). We resolve it locally rather than importing
- * the runtime's helper because `@earendil-works/pi-coding-agent` is ESM-only and
- * cannot be `require`d from the CJS Electron main bundle; the app store passes no
- * custom `agentDir`, so the default resolution here matches the driver's.
- */
 /** `mtimeMs` of a file, or undefined if it does not exist / cannot be stat'd. */
 async function statMtimeMs(path: string): Promise<number | undefined> {
   try {
@@ -5016,20 +5043,15 @@ async function statMtimeMs(path: string): Promise<number | undefined> {
   }
 }
 
-/** Shows a path under the home directory as `~/…`, the way pi's docs and terminal name it. */
-function withHomeAsTilde(path: string): string {
-  const home = homedir();
-  return path.startsWith(`${home}${sep}`) ? `~${path.slice(home.length)}` : path;
-}
-
+/**
+ * Path to pi's global settings file, mirroring the runtime's own resolution
+ * (`getAgentDir()/settings.json`). We resolve the agent directory locally rather
+ * than importing the runtime's helper because `@earendil-works/pi-coding-agent` is
+ * ESM-only and cannot be `require`d from the CJS Electron main bundle; the app
+ * store passes no custom `agentDir`, so the resolution matches the driver's.
+ */
 function resolveGlobalSettingsPath(): string {
-  const override = process.env.PI_CODING_AGENT_DIR;
-  const agentDir = override
-    ? override.startsWith("~")
-      ? join(homedir(), override.slice(1))
-      : override
-    : join(homedir(), ".pi", "agent");
-  return join(agentDir, "settings.json");
+  return join(resolveAgentDir(), "settings.json");
 }
 
 async function readProjectModelSettingsFile(
