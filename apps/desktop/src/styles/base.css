@@ -130,6 +130,10 @@ svg {
   letter-spacing: var(--tracking-tight);
 }
 
+.empty-state > .button {
+  margin-block-start: var(--space-3);
+}
+
 .button {
   display: inline-flex;
   align-items: center;
