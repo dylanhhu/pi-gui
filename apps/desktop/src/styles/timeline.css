@@ -160,13 +160,14 @@
   gap: 8px;
 }
 
-/* In flow, so a revealed action never covers the row below it. The negative inset lines the
-   first icon up with the message text. */
+/* In flow, so a revealed action never covers the row below it. The row starts at the
+   message text's left edge: a button's hover surface that hung into the gutter read as
+   misaligned with the reply above it. */
 .timeline-item__actions {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 6px 0 0 -8px;
+  margin: 6px 0 0;
   opacity: 0;
   transform: translateY(-2px);
   transition:

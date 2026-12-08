@@ -1,4 +1,4 @@
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import type {
   SessionTranscriptCustomMessage,
@@ -37,6 +37,7 @@ import { TurnChangesCard, type OpenTurnChange } from "./turn-changes-card";
 import type { WorkspaceFileLine } from "./workspace-file-line";
 import { InlineDiff, extractDiffFromOutput } from "../../ui/diff-inline";
 import {
+  CheckIcon,
   ChevronRightIcon,
   CopyIcon,
   DiffIcon,
@@ -251,8 +252,10 @@ function TimelineMessage({
   }
 
   // The row stays while a run streams (Fork is disabled then), so the transcript never
-  // shifts by the row's height when a run starts or ends.
+  // shifts by the row's height when a run starts or ends. A reply with no text yet has
+  // nothing to copy, and an empty row would still claim its margins.
   const forkable = sourceMessageIndex !== undefined;
+  const copyable = item.text.trim().length > 0;
   return (
     <article className="timeline-item timeline-item--assistant" ref={articleRef}>
       <MessageMarkdown
@@ -261,28 +264,75 @@ function TimelineMessage({
         text={item.text}
         workspacePath={workspacePath}
       />
-      {forkable ? (
+      {copyable || forkable ? (
         <div className="timeline-item__actions">
-          <button
-            type="button"
-            className="timeline-item__action"
-            title={
-              onForkFromMessage
-                ? "Fork conversation from this point"
-                : "Fork is available when the run finishes"
-            }
-            aria-label="Fork conversation from this point"
-            data-testid="fork-from-message"
-            disabled={!onForkFromMessage}
-            onClick={() => onForkFromMessage?.(sourceMessageIndex, item.text)}
-          >
-            <ForkIcon />
-            <span className="timeline-item__action-label">Fork</span>
-          </button>
+          {copyable ? <CopyMessageMarkdownButton text={item.text} /> : null}
+          {forkable ? (
+            <button
+              type="button"
+              className="timeline-item__action"
+              title={
+                onForkFromMessage
+                  ? "Fork conversation from this point"
+                  : "Fork is available when the run finishes"
+              }
+              aria-label="Fork conversation from this point"
+              data-testid="fork-from-message"
+              disabled={!onForkFromMessage}
+              onClick={() => onForkFromMessage?.(sourceMessageIndex, item.text)}
+            >
+              <ForkIcon />
+              <span className="timeline-item__action-label">Fork</span>
+            </button>
+          ) : null}
         </div>
       ) : null}
       {markers}
     </article>
+  );
+}
+
+const COPIED_FEEDBACK_MS = 1200;
+
+/**
+ * Copies what the reply renders from: its Markdown source, which pasting elsewhere prefers
+ * over the flattened text. The label confirms the copy for a moment, and a repeat copy
+ * restarts that confirmation instead of leaving it to expire mid-click.
+ */
+function CopyMessageMarkdownButton({ text }: { readonly text: string }) {
+  const [copied, setCopied] = useState(false);
+  const timer = useRef<number | null>(null);
+  useEffect(
+    () => () => {
+      if (timer.current !== null) window.clearTimeout(timer.current);
+    },
+    [],
+  );
+  const copy = () => {
+    void navigator.clipboard.writeText(text).then(
+      () => {
+        if (timer.current !== null) window.clearTimeout(timer.current);
+        setCopied(true);
+        timer.current = window.setTimeout(() => setCopied(false), COPIED_FEEDBACK_MS);
+      },
+      (error: unknown) => {
+        console.error("[renderer] navigator.clipboard.writeText failed", error);
+      },
+    );
+  };
+
+  return (
+    <button
+      type="button"
+      className="timeline-item__action"
+      title="Copy as Markdown"
+      aria-label="Copy message as Markdown"
+      data-testid="copy-message-markdown"
+      onClick={copy}
+    >
+      {copied ? <CheckIcon /> : <CopyIcon />}
+      <span className="timeline-item__action-label">{copied ? "Copied" : "Copy"}</span>
+    </button>
   );
 }
 
