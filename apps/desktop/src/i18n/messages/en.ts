@@ -219,7 +219,7 @@ export const en = {
   "settings.general.groupTerminal": "Terminal",
   "settings.general.shell.title": "Shell",
   "settings.general.shell.description":
-    "The shell the integrated terminal starts. Leave blank to use your login shell.",
+    "The shell the integrated terminal starts. It runs as a login shell, so your profile files apply. Leave blank to use $SHELL.",
   "settings.general.shell.label": "Shell of integrated terminal",
   "settings.appearance.groupTheme": "Theme",
   "settings.appearance.themeLabel": "Theme",

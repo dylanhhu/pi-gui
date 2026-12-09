@@ -304,7 +304,7 @@ export class TerminalService {
   private spawnPty(webContents: WebContents, session: TerminalSession): void {
     try {
       ensureNodePtySpawnHelperExecutable(this.options.isPackaged);
-      session.pty = loadNodePty().spawn(session.shell, [], {
+      session.pty = loadNodePty().spawn(session.shell, shellLaunchArgs(session.shell), {
         name: "xterm-256color",
         cols: session.size.cols,
         rows: session.size.rows,
@@ -498,6 +498,21 @@ function defaultShellForPlatform(): string {
     return "/bin/zsh";
   }
   return "/bin/bash";
+}
+
+// POSIX shells start as login shells so the profile files (`~/.zprofile`,
+// `~/.zlogin`, `~/.profile`) run, matching Terminal.app and iTerm. Tool chains
+// install themselves into PATH from those files (Docker Desktop, Homebrew), and
+// a Finder-launched app otherwise never sees the user's PATH.
+const LOGIN_FLAG_SHELLS = new Set(["bash", "csh", "dash", "fish", "ksh", "sh", "tcsh", "zsh"]);
+
+function shellLaunchArgs(shellPath: string): string[] {
+  if (process.platform === "win32") {
+    return [];
+  }
+  // Unknown shells keep the previous flagless spawn rather than failing on an
+  // argument they do not understand.
+  return LOGIN_FLAG_SHELLS.has(path.basename(shellPath).toLowerCase()) ? ["-l"] : [];
 }
 
 function buildTerminalEnv(): Record<string, string> {

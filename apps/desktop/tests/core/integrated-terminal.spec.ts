@@ -134,6 +134,38 @@ test("persists the integrated terminal shell setting", async () => {
   }
 });
 
+test("starts the integrated terminal as a login shell", async () => {
+  const userDataDir = await makeUserDataDir();
+  const workspacePath = await makeWorkspace("terminal-login-shell");
+  const harness = await launchDesktop(userDataDir, {
+    initialWorkspaces: [workspacePath],
+    testMode: "background",
+  });
+
+  try {
+    const window = await harness.firstWindow();
+    await waitForWorkspaceByPath(window, workspacePath);
+    await createNamedThread(window, "Terminal login shell thread");
+
+    await selectSidePanel(window, "Terminal");
+    const terminal = window.getByTestId("integrated-terminal");
+    await expect(terminal).toBeVisible();
+    await terminal.locator(".xterm").click();
+
+    // Login shells read `~/.zprofile` / `~/.profile`, where tool chains such as
+    // Docker Desktop and Homebrew add themselves to PATH. A non-login shell
+    // sources only `~/.zshrc`, so those commands go missing. The marker is split
+    // so the assertion matches output rather than the echoed command line.
+    await window.keyboard.type('[[ -o login ]] && echo PI_LOGIN_SHELL_""OK');
+    await window.keyboard.press("Enter");
+    await expect(terminal.locator(".xterm-rows")).toContainText("PI_LOGIN_SHELL_OK", {
+      timeout: 15_000,
+    });
+  } finally {
+    await harness.close();
+  }
+});
+
 test("pastes clipboard text into the integrated terminal once", async () => {
   const userDataDir = await makeUserDataDir();
   const workspacePath = await makeWorkspace("terminal-paste-once");
