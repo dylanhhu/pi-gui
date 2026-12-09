@@ -14,6 +14,7 @@ import {
   waitForTimelineLayout,
   waitForWorkspaceByPath,
   writeProjectExtension,
+  type DesktopHarness,
 } from "../helpers/electron-app";
 import { appendMessagesToSessionFile, sessionFilePathFromCatalog } from "../helpers/session-file";
 import { formatAnnotatedPrompt } from "../../src/features/conversation/annotations/annotation-prompt";
@@ -339,6 +340,50 @@ test("copies a transcript selection from the button beside Add to Chat", async (
   }
 });
 
+const EDGE_WINDOW_WIDTH = 760;
+
+/** Narrows to the width where the sidebar is a drawer, then closes that drawer. */
+async function narrowToDrawerWidth(page: Page, harness: DesktopHarness): Promise<void> {
+  await harness.electronApp.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0]?.setSize(760, 700);
+  });
+  await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(EDGE_WINDOW_WIDTH);
+  // At this width the open sidebar is a drawer whose backdrop takes pointer input. A user
+  // selects transcript text with it closed.
+  await expect(page.getByTestId("sidebar-drawer-backdrop")).toBeVisible();
+  await page.getByTestId("sidebar-toggle").click();
+  await expect(page.locator(".sidebar")).toHaveCount(0);
+  await expect(page.getByTestId("sidebar-drawer-backdrop")).toHaveCount(0);
+  await waitForTimelineLayout(page);
+}
+
+/** Drags across the reply word that ends furthest right; both popovers start at its left edge. */
+async function dragRightmostWord(page: Page): Promise<{ left: number; right: number; y: number }> {
+  const word = await page.evaluate(() => {
+    const root = document.querySelector(".timeline-item--assistant [data-annotation-root]");
+    if (!root) throw new Error("Missing reply text");
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let best = { left: 0, right: 0, y: 0 };
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      for (const match of (node.nodeValue ?? "").matchAll(/\S+/g)) {
+        const range = document.createRange();
+        range.setStart(node, match.index);
+        range.setEnd(node, match.index + match[0].length);
+        const rect = range.getBoundingClientRect();
+        if (rect.right > best.right) {
+          best = { left: rect.left, right: rect.right, y: rect.top + rect.height / 2 };
+        }
+      }
+    }
+    return best;
+  });
+  await page.mouse.move(word.left + 1, word.y);
+  await page.mouse.down();
+  await page.mouse.move(word.right - 1, word.y, { steps: 6 });
+  await page.mouse.up();
+  return word;
+}
+
 test("keeps the selection buttons inside the window when the selection ends at its right edge", async () => {
   test.setTimeout(60_000);
   const harness = await launchWithTranscript("transcript-actions-edge", [
@@ -351,50 +396,47 @@ test("keeps the selection buttons inside the window when the selection ends at i
   try {
     const page = await harness.firstWindow();
     await expect(page.locator(".timeline-item--assistant").last()).toContainText("TN stamps");
-    await harness.electronApp.evaluate(({ BrowserWindow }) => {
-      BrowserWindow.getAllWindows()[0]?.setSize(760, 700);
-    });
-    await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(760);
-    // At this width the open sidebar is a drawer whose backdrop takes pointer input. A user
-    // selects transcript text with it closed.
-    await expect(page.getByTestId("sidebar-drawer-backdrop")).toBeVisible();
-    await page.getByTestId("sidebar-toggle").click();
-    await expect(page.locator(".sidebar")).toHaveCount(0);
-    await expect(page.getByTestId("sidebar-drawer-backdrop")).toHaveCount(0);
-    await waitForTimelineLayout(page);
-
-    // Drag across the word that ends furthest right; the buttons would start at its left edge.
-    const word = await page.evaluate(() => {
-      const root = document.querySelector(".timeline-item--assistant [data-annotation-root]");
-      if (!root) throw new Error("Missing reply text");
-      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-      let best = { left: 0, right: 0, y: 0 };
-      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        for (const match of (node.nodeValue ?? "").matchAll(/\S+/g)) {
-          const range = document.createRange();
-          range.setStart(node, match.index);
-          range.setEnd(node, match.index + match[0].length);
-          const rect = range.getBoundingClientRect();
-          if (rect.right > best.right) {
-            best = { left: rect.left, right: rect.right, y: rect.top + rect.height / 2 };
-          }
-        }
-      }
-      return best;
-    });
-    await page.mouse.move(word.left + 1, word.y);
-    await page.mouse.down();
-    await page.mouse.move(word.right - 1, word.y, { steps: 6 });
-    await page.mouse.up();
+    await narrowToDrawerWidth(page, harness);
+    const word = await dragRightmostWord(page);
 
     await expect(page.getByTestId("add-to-chat")).toBeVisible();
     const box = await page.locator(".annotation-add").boundingBox();
     expect(box).not.toBeNull();
     // Placed at the word, the buttons would run past the window.
-    expect(word.left + box!.width).toBeGreaterThan(760);
+    expect(word.left + box!.width).toBeGreaterThan(EDGE_WINDOW_WIDTH);
     expect(box!.x).toBeGreaterThanOrEqual(8);
-    expect(box!.x + box!.width).toBeLessThanOrEqual(760 - 8);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(EDGE_WINDOW_WIDTH - 8);
     expect(box!.height).toBe(32);
+  } finally {
+    await harness.close();
+  }
+});
+
+test("keeps the annotation comment box inside the window when the selection ends at its right edge", async () => {
+  test.setTimeout(60_000);
+  const harness = await launchWithTranscript("transcript-editor-edge", [
+    { role: "user", text: "Ask" },
+    {
+      role: "assistant",
+      text: `${REPLY} Keep the approval notice with your passport and compare the dates before you travel.`,
+    },
+  ]);
+  try {
+    const page = await harness.firstWindow();
+    await expect(page.locator(".timeline-item--assistant").last()).toContainText("TN stamps");
+    await narrowToDrawerWidth(page, harness);
+    const word = await dragRightmostWord(page);
+
+    await page.getByTestId("add-to-chat").click();
+    const editor = page.getByTestId("annotation-editor");
+    await expect(editor).toBeVisible();
+    const box = await editor.boundingBox();
+    expect(box).not.toBeNull();
+    // Placed at the word, the box would end past the window's right edge.
+    expect(word.left - 24 + box!.width).toBeGreaterThan(EDGE_WINDOW_WIDTH);
+    expect(box!.x).toBeGreaterThanOrEqual(8);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(EDGE_WINDOW_WIDTH - 8);
+    expect(box!.height).toBe(44);
   } finally {
     await harness.close();
   }

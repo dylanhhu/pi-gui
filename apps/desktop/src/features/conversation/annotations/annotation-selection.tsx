@@ -374,6 +374,13 @@ function AnnotationEditor({
 }) {
   const [value, setValue] = useState(note);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
+  // The box is up to 380px wide whatever the quote, so an annotation near the window's right
+  // edge would run past it; measure the box and clamp it before it paints.
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    setWidth(popoverRef.current?.getBoundingClientRect().width ?? 0);
+  }, []);
   const closingRef = useRef(false);
   const pendingSaveRef = useRef(() => onSave(value.trim()));
   pendingSaveRef.current = () => onSave(value.trim());
@@ -397,7 +404,11 @@ function AnnotationEditor({
     <div
       className="annotation-popover annotation-editor"
       data-testid="annotation-editor"
-      style={{ top: popoverTop(anchor, 44), left: Math.max(POPOVER_GAP, anchor.left - 24) }}
+      ref={popoverRef}
+      style={{
+        top: popoverTop(anchor, 44),
+        left: popoverLeft(Math.max(POPOVER_GAP, anchor.left - 24), width),
+      }}
     >
       <input
         aria-label="Annotation comment"
