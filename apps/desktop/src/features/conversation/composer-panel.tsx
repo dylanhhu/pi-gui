@@ -220,7 +220,12 @@ export function ComposerPanel({
                     provider={provider}
                     modelId={modelId}
                     thinkingLevel={thinkingLevel}
-                    disabled={selectedSession.status === "running"}
+                    modelDisabled={selectedSession.status === "running"}
+                    thinkingBadgeTitle={
+                      selectedSession.status === "running"
+                        ? "Thinking changes apply to the next request in this run"
+                        : undefined
+                    }
                     unselectedModelLabel={modelOnboarding.unselectedModelLabel}
                     emptyModelTitle={modelOnboarding.emptyModelTitle}
                     onSetModel={onSetModel}

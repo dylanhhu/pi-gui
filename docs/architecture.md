@@ -37,6 +37,8 @@ Extension host actions have the same scope requirements. The browser supplies an
 
 Window-scoped state actions remain serialized because the shared application projection is temporarily installed for the sender window while an action runs. Stop bypasses that queue and executes immediately against its captured target; placing cancellation behind the submitted prompt would prevent it from reaching the runtime until the run finished. Removing this serialization requires an equivalent multi-window regression proof, not a folder cleanup.
 
+A thinking-level change is not queued behind a run. The driver clamps it to the session's available levels and writes it to the live agent state, and Pi reads that state before every provider request, so a pick made mid-run applies to that run's next request; the response already streaming keeps its level. The composer therefore leaves the thinking picker enabled while a run is active and keeps only the model picker disabled, since changing models mid-turn would re-authenticate and re-attribute the turn.
+
 ## Persistent data
 
 Catalog storage owns workspace, session, worktree, and session-file metadata. Desktop persistence owns UI state, composer attachments, and scheduled tasks (`scheduled-tasks.json`). The driver and worktree manager share the same catalog instance so their writes use one coordination boundary.

@@ -9,6 +9,8 @@ export interface ScriptedChatMessage {
 export interface ScriptedChatRequest {
   readonly messages: readonly ScriptedChatMessage[];
   readonly toolNames: readonly string[];
+  /** `reasoning_effort` the request asked for, which pi sets from the live thinking level. */
+  readonly reasoningEffort: string | undefined;
 }
 
 /** One model reply: plain text, or a single tool call that pi runs before asking again. */
@@ -27,7 +29,7 @@ export interface ScriptedOpenAiServer {
  * real pi agent loop runs real tools without a provider login.
  */
 export async function startScriptedOpenAiServer(
-  reply: (request: ScriptedChatRequest) => ScriptedReply,
+  reply: (request: ScriptedChatRequest) => ScriptedReply | Promise<ScriptedReply>,
 ): Promise<ScriptedOpenAiServer> {
   const requests: ScriptedChatRequest[] = [];
   let calls = 0;
@@ -40,6 +42,7 @@ export async function startScriptedOpenAiServer(
       const payload = JSON.parse(body) as {
         messages?: { role: string; content: unknown }[];
         tools?: { function?: { name?: string } }[];
+        reasoning_effort?: string | null;
       };
       const scripted: ScriptedChatRequest = {
         messages: (payload.messages ?? []).map((message) => ({
@@ -49,41 +52,61 @@ export async function startScriptedOpenAiServer(
         toolNames: (payload.tools ?? []).flatMap((tool) =>
           tool.function?.name ? [tool.function.name] : [],
         ),
+        reasoningEffort:
+          typeof payload.reasoning_effort === "string" ? payload.reasoning_effort : undefined,
       };
       requests.push(scripted);
-      const next = reply(scripted);
-      response.writeHead(200, { "Content-Type": "text/event-stream" });
-      const chunk = (delta: unknown, finishReason: string | null) =>
-        response.write(
-          `data: ${JSON.stringify({
-            id: "scripted",
-            object: "chat.completion.chunk",
-            model: "scripted",
-            choices: [{ index: 0, delta, finish_reason: finishReason }],
-          })}\n\n`,
-        );
-      if ("tool" in next) {
-        calls += 1;
-        chunk(
-          {
-            role: "assistant",
-            tool_calls: [
-              {
-                index: 0,
-                id: `scripted-call-${calls}`,
-                type: "function",
-                function: { name: next.tool, arguments: JSON.stringify(next.args) },
-              },
-            ],
-          },
-          null,
-        );
-        chunk({}, "tool_calls");
-      } else {
-        chunk({ role: "assistant", content: next.text }, null);
-        chunk({}, "stop");
+      // A reply may wait on the test: a held request keeps the run open so the test can change
+      // state (such as the thinking level) before pi asks again.
+      void Promise.resolve(reply(scripted))
+        .then((next) => respond(next))
+        .catch((error: unknown) => {
+          if (response.destroyed || response.writableEnded) {
+            return;
+          }
+          response.writeHead(500, { "Content-Type": "application/json" });
+          response.end(JSON.stringify({ error: String(error) }));
+        });
+
+      function respond(next: ScriptedReply): void {
+        // A held reply can outlive the client that asked for it, for example when a failing test
+        // tears the app down first.
+        if (response.destroyed || response.writableEnded) {
+          return;
+        }
+        response.writeHead(200, { "Content-Type": "text/event-stream" });
+        const chunk = (delta: unknown, finishReason: string | null) =>
+          response.write(
+            `data: ${JSON.stringify({
+              id: "scripted",
+              object: "chat.completion.chunk",
+              model: "scripted",
+              choices: [{ index: 0, delta, finish_reason: finishReason }],
+            })}\n\n`,
+          );
+        if ("tool" in next) {
+          calls += 1;
+          chunk(
+            {
+              role: "assistant",
+              tool_calls: [
+                {
+                  index: 0,
+                  id: `scripted-call-${calls}`,
+                  type: "function",
+                  function: { name: next.tool, arguments: JSON.stringify(next.args) },
+                },
+              ],
+            },
+            null,
+          );
+          chunk({}, "tool_calls");
+        } else {
+          chunk({ role: "assistant", content: next.text }, null);
+          chunk({}, "stop");
+        }
+        response.end("data: [DONE]\n\n");
       }
-      response.end("data: [DONE]\n\n");
     });
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
