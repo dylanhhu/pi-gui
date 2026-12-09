@@ -1,7 +1,9 @@
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
+  type CSSProperties,
   type Dispatch,
   type MouseEvent as ReactMouseEvent,
   type RefObject,
@@ -13,6 +15,9 @@ import type {
   WorktreeRecord,
 } from "../../../../contracts/desktop-state";
 import type { PiDesktopApi } from "../../../../contracts/ipc";
+
+const MENU_VIEWPORT_GAP = 8;
+const MENU_ANCHOR_GAP = 8;
 
 interface UseWorkspaceMenuParams {
   readonly api: PiDesktopApi | undefined;
@@ -29,6 +34,8 @@ export interface WorkspaceMenuState {
   readonly workspaceRenameDraft: string;
   readonly setWorkspaceRenameDraft: Dispatch<SetStateAction<string>>;
   readonly workspaceMenuWrapRef: RefObject<HTMLSpanElement | null>;
+  readonly workspaceMenuRef: RefObject<HTMLDivElement | null>;
+  readonly workspaceMenuStyle: CSSProperties;
   readonly workspaceRenamePanelRef: RefObject<HTMLFormElement | null>;
   readonly workspaceRenameInputRef: RefObject<HTMLInputElement | null>;
   readonly openWorkspaceMenu: (workspaceId: string) => void;
@@ -56,10 +63,44 @@ export function useWorkspaceMenu(params: UseWorkspaceMenuParams): WorkspaceMenuS
   const [workspaceMenuId, setWorkspaceMenuId] = useState<string | null>(null);
   const [workspaceRenameId, setWorkspaceRenameId] = useState<string | null>(null);
   const [workspaceRenameDraft, setWorkspaceRenameDraft] = useState("");
+  const [workspaceMenuStyle, setWorkspaceMenuStyle] = useState<CSSProperties>({});
 
   const workspaceMenuWrapRef = useRef<HTMLSpanElement | null>(null);
+  const workspaceMenuRef = useRef<HTMLDivElement | null>(null);
   const workspaceRenamePanelRef = useRef<HTMLFormElement | null>(null);
   const workspaceRenameInputRef = useRef<HTMLInputElement | null>(null);
+
+  // The menu is portalled out of the sidebar, which clips its own overflow, and the
+  // sidebar can be narrower than the menu; place it from the button's measured rect and
+  // keep it inside the window instead of letting the anchored offsets run off the edge.
+  useLayoutEffect(() => {
+    if (!workspaceMenuId) {
+      return undefined;
+    }
+    const anchor = workspaceMenuWrapRef.current;
+    const menu = workspaceMenuRef.current;
+    if (!anchor || !menu) {
+      return undefined;
+    }
+    const place = () => {
+      const rect = anchor.getBoundingClientRect();
+      const width = menu.offsetWidth;
+      const height = menu.offsetHeight;
+      // Right-align to the button, then give up the alignment before the menu would
+      // start off the window's left edge.
+      const left = Math.max(MENU_VIEWPORT_GAP, rect.right - width);
+      const top = Math.max(
+        MENU_VIEWPORT_GAP,
+        Math.min(rect.bottom + MENU_ANCHOR_GAP, window.innerHeight - MENU_VIEWPORT_GAP - height),
+      );
+      setWorkspaceMenuStyle({ left, top });
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => {
+      window.removeEventListener("resize", place);
+    };
+  }, [workspaceMenuId]);
 
   // Focus/select rename input when rename starts
   useEffect(() => {
@@ -80,8 +121,9 @@ export function useWorkspaceMenu(params: UseWorkspaceMenuParams): WorkspaceMenuS
         return;
       }
       const menuContains = workspaceMenuWrapRef.current?.contains(target) ?? false;
+      const menuBoxContains = workspaceMenuRef.current?.contains(target) ?? false;
       const renamePanelContains = workspaceRenamePanelRef.current?.contains(target) ?? false;
-      if (!menuContains && !renamePanelContains) {
+      if (!menuContains && !menuBoxContains && !renamePanelContains) {
         setWorkspaceMenuId(null);
         setWorkspaceRenameId(null);
       }
@@ -210,6 +252,8 @@ export function useWorkspaceMenu(params: UseWorkspaceMenuParams): WorkspaceMenuS
     workspaceRenameDraft,
     setWorkspaceRenameDraft,
     workspaceMenuWrapRef,
+    workspaceMenuRef,
+    workspaceMenuStyle,
     workspaceRenamePanelRef,
     workspaceRenameInputRef,
     openWorkspaceMenu,

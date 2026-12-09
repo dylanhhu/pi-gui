@@ -155,15 +155,7 @@
 
 .workspace-menu.thread-grouping__menu,
 .workspace-menu.thread-grouping__submenu {
-  position: fixed;
-  top: auto;
-  right: auto;
-  bottom: auto;
-  left: auto;
-  width: max-content;
   min-width: 0;
-  max-width: max-content;
-  z-index: 80;
   letter-spacing: normal;
   text-transform: none;
 }
@@ -462,6 +454,19 @@
   box-shadow: var(--shadow-xl);
   display: grid;
   gap: 2px;
+}
+
+/* Portalled menus paint past the sidebar's overflow and are moved from a measured button
+   rect, so they own their coordinates instead of an anchor-relative offset. */
+.workspace-menu--floating {
+  position: fixed;
+  top: auto;
+  right: auto;
+  bottom: auto;
+  left: auto;
+  width: max-content;
+  max-width: max-content;
+  z-index: 80;
 }
 
 .workspace-menu__item {

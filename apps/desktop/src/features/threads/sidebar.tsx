@@ -895,69 +895,78 @@ function WorkspaceFolderContent(
             >
               …
             </button>
-            {wsMenu.workspaceMenuId === workspace.id ? (
-              <div className="workspace-menu">
-                <button
-                  className="workspace-menu__item"
-                  type="button"
-                  onClick={(event) =>
-                    wsMenu.runWorkspaceMenuAction(event, () => {
-                      void api.openWorkspaceInFinder(workspace.id).catch((error: unknown) => {
-                        console.error("[renderer] openWorkspaceInFinder failed", error);
-                      });
-                    })
-                  }
-                >
-                  Open folder
-                </button>
-                {linkedWorktree ? (
-                  <button
-                    className="workspace-menu__item workspace-menu__item--danger"
-                    type="button"
-                    onClick={(event) =>
-                      wsMenu.runWorkspaceMenuAction(event, () =>
-                        wsMenu.removeWorktree(
-                          linkedWorktree.rootWorkspaceId || workspace.id,
-                          linkedWorktree,
-                        ),
-                      )
-                    }
+            {wsMenu.workspaceMenuId === workspace.id
+              ? createPortal(
+                  <div
+                    className="workspace-menu workspace-menu--floating"
+                    ref={wsMenu.workspaceMenuRef}
+                    style={wsMenu.workspaceMenuStyle}
                   >
-                    Remove worktree
-                  </button>
-                ) : (
-                  <button
-                    className="workspace-menu__item"
-                    type="button"
-                    onClick={(event) =>
-                      wsMenu.runWorkspaceMenuAction(event, () =>
-                        wsMenu.createWorktree(workspace.id),
-                      )
-                    }
-                  >
-                    Create permanent worktree
-                  </button>
-                )}
-                <button
-                  className="workspace-menu__item"
-                  type="button"
-                  onClick={(event) =>
-                    wsMenu.runWorkspaceMenuAction(event, () => wsMenu.startRename(workspace))
-                  }
-                >
-                  Edit name
-                </button>
-                <button
-                  className="workspace-menu__item workspace-menu__item--danger"
-                  type="button"
-                  onClick={(event) =>
-                    wsMenu.runWorkspaceMenuAction(event, () => wsMenu.removeWorkspace(workspace))
-                  }
-                >
-                  Remove
-                </button>
-              </div>
-            ) : null}
+                    <button
+                      className="workspace-menu__item"
+                      type="button"
+                      onClick={(event) =>
+                        wsMenu.runWorkspaceMenuAction(event, () => {
+                          void api.openWorkspaceInFinder(workspace.id).catch((error: unknown) => {
+                            console.error("[renderer] openWorkspaceInFinder failed", error);
+                          });
+                        })
+                      }
+                    >
+                      Open folder
+                    </button>
+                    {linkedWorktree ? (
+                      <button
+                        className="workspace-menu__item workspace-menu__item--danger"
+                        type="button"
+                        onClick={(event) =>
+                          wsMenu.runWorkspaceMenuAction(event, () =>
+                            wsMenu.removeWorktree(
+                              linkedWorktree.rootWorkspaceId || workspace.id,
+                              linkedWorktree,
+                            ),
+                          )
+                        }
+                      >
+                        Remove worktree
+                      </button>
+                    ) : (
+                      <button
+                        className="workspace-menu__item"
+                        type="button"
+                        onClick={(event) =>
+                          wsMenu.runWorkspaceMenuAction(event, () =>
+                            wsMenu.createWorktree(workspace.id),
+                          )
+                        }
+                      >
+                        Create permanent worktree
+                      </button>
+                    )}
+                    <button
+                      className="workspace-menu__item"
+                      type="button"
+                      onClick={(event) =>
+                        wsMenu.runWorkspaceMenuAction(event, () => wsMenu.startRename(workspace))
+                      }
+                    >
+                      Edit name
+                    </button>
+                    <button
+                      className="workspace-menu__item workspace-menu__item--danger"
+                      type="button"
+                      onClick={(event) =>
+                        wsMenu.runWorkspaceMenuAction(event, () =>
+                          wsMenu.removeWorkspace(workspace),
+                        )
+                      }
+                    >
+                      Remove
+                    </button>
+                  </div>,
+                  document.body,
+                )
+              : null}
           </span>
         </span>
       </div>
@@ -1305,7 +1314,7 @@ function ThreadGroupingControl({
             <div ref={menuRef}>
               <div
                 aria-label="Customize Sidebar"
-                className="workspace-menu thread-grouping__menu"
+                className="workspace-menu workspace-menu--floating thread-grouping__menu"
                 role="menu"
                 style={menuStyle}
               >
@@ -1330,7 +1339,7 @@ function ThreadGroupingControl({
                 <div
                   ref={submenuRef}
                   aria-label="Grouping"
-                  className="workspace-menu thread-grouping__submenu"
+                  className="workspace-menu workspace-menu--floating thread-grouping__submenu"
                   role="menu"
                   style={submenuStyle}
                   onMouseEnter={keepSubmenu}

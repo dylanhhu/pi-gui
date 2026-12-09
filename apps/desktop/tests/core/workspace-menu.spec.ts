@@ -6,6 +6,7 @@ import {
   launchDesktop,
   makeUserDataDir,
   makeWorkspace,
+  reloadDesktopRenderer,
   waitForWorkspaceByPath,
 } from "../helpers/electron-app";
 
@@ -58,6 +59,47 @@ test("supports workspace rename and remove from the sidebar menu", async () => {
         return latest.workspaces.some((entry) => entry.id === workspace.id);
       })
       .toBe(false);
+  } finally {
+    await harness.close();
+  }
+});
+
+test("keeps the workspace menu inside the window on a narrow sidebar", async () => {
+  test.setTimeout(60_000);
+  const userDataDir = await makeUserDataDir();
+  const workspacePath = await makeWorkspace("workspace-menu-narrow");
+  const harness = await launchDesktop(userDataDir, {
+    initialWorkspaces: [workspacePath],
+    testMode: "background",
+  });
+
+  try {
+    const window = await harness.firstWindow();
+    await waitForWorkspaceByPath(window, workspacePath);
+    // The pane's narrowest width still leaves the actions button close enough to the
+    // window's left edge that a right-aligned menu runs off it.
+    await window.evaluate(() => globalThis.localStorage.setItem("pi-gui.sidebar-width", "200"));
+    await reloadDesktopRenderer(window);
+
+    await window
+      .getByRole("button", { name: `Workspace actions for ${basename(workspacePath)}` })
+      .click();
+    const workspaceMenu = window.locator(".workspace-menu").last();
+    await expect(workspaceMenu).toBeVisible();
+    await expect(
+      workspaceMenu.getByRole("button", { name: "Create permanent worktree" }),
+    ).toBeVisible();
+
+    const box = await workspaceMenu.boundingBox();
+    assertExists(box, "Expected the workspace menu to have a bounding box");
+    const viewport = await window.evaluate(() => ({
+      height: globalThis.innerHeight,
+      width: globalThis.innerWidth,
+    }));
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+    expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
   } finally {
     await harness.close();
   }
