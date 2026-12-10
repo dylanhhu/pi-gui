@@ -1116,6 +1116,7 @@
   color: var(--muted-soft);
   font: inherit;
   cursor: pointer;
+  padding: 1px 6px;
 }
 
 .queued-composer-messages__editing button:hover,

@@ -58,6 +58,10 @@ button {
   background: none;
   color: inherit;
   cursor: pointer;
+  /* The UA's `1px 6px` button padding shrinks the content box enough that a
+   * 16px icon overflows it, landing right of centre or past the button edge.
+   * Every button here declares the padding its own layout needs. */
+  padding: 0;
 }
 
 svg {

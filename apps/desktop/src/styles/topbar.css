@@ -216,6 +216,13 @@
   height: 16px;
 }
 
+/* The 1px divider leaves 15px of content box; a 16px chevron would spill past
+ * the inline edge, so the trigger's glyph steps down to fit. */
+.open-in-editor__trigger svg {
+  width: 14px;
+  height: 14px;
+}
+
 .open-in-editor__menu {
   position: absolute;
   top: calc(100% + 8px);

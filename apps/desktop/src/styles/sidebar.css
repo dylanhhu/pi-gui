@@ -298,7 +298,9 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 0;
   min-width: 0;
-  padding-left: 23px;
+  /* Left inset leaves room for the workspace icon; the rest states the row's
+   * box padding now that buttons no longer inherit the UA's. */
+  padding: 1px 6px 1px 23px;
   text-align: left;
   color: inherit;
   position: relative;
@@ -638,7 +640,7 @@
   align-items: center;
   grid-template-columns: minmax(0, 1fr);
   gap: 0;
-  padding-left: 18px;
+  padding: 1px 6px 1px 18px;
   text-align: left;
   color: inherit;
   position: relative;
@@ -817,8 +819,10 @@
   height: auto;
   display: inline-flex;
   align-items: center;
-  padding: 6px;
-  padding-right: 0;
+  justify-content: center;
+  /* 16px glyph, 3px inset, 1px border: a square 24px hover square instead of
+   * the taller box the row's padding used to produce. */
+  padding: 3px;
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
