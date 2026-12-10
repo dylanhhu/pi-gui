@@ -59,7 +59,9 @@
   --text-md: 15px;
   --text-lg: 16px;
   --text-xl: 20px;
-  --text-2xl: 28px;
+  /* The largest steps exist for markdown headings inside a message. */
+  --text-2xl: 24px;
+  --text-3xl: 30px;
 
   --leading-tight: 1.25;
   --leading-snug: 1.375;

@@ -981,6 +981,82 @@
   margin-bottom: 0;
 }
 
+/* Headings used to fall through to the browser's defaults: bold at 2em/1.5em, and
+ * block margins from 0.67em to 2.33em that grow as the level shrinks. Those
+ * margins stack on the 12px grid gap, so a heading sat as far from the text it
+ * introduces as from the block above it, and an h6 ended up smallest and most
+ * spaced. Here every heading owns its space above and less than a block gap
+ * below, so it binds to the block it introduces.
+ *
+ * The size ramp is anchored at the 14px body size rather than below it: a heading
+ * smaller than prose reads as a caption, not a section. h1-h4 step 30/24/20/16,
+ * which spends the vertical space recovered by tightening the gaps on type size
+ * instead of air; h5 and h6 stay at body size and step down in ink, which is how
+ * reference documentation resolves the same six-level problem. */
+.message__content h1,
+.message__content h2,
+.message__content h3,
+.message__content h4,
+.message__content h5,
+.message__content h6 {
+  margin: var(--space-3) 0 0;
+  font-weight: var(--font-semibold);
+  line-height: var(--leading-tight);
+}
+
+/* Larger heading, larger lead-in. */
+.message__content h1,
+.message__content h2 {
+  margin-top: var(--space-4);
+}
+
+/* Space below shrinks with the level: h1 keeps a full block gap, h2 pulls up 2px,
+ * h3 and below pull up 4px. A heading that labels the paragraph under it should
+ * not read as a new section, so it binds tighter than the gap between blocks.
+ * Negative margins are the only way to vary a grid gap per row; an item overflows
+ * its row by the amount it pulls, which is invisible because the next block starts
+ * that much closer. */
+.message__content h2 {
+  margin-bottom: calc(-1 * var(--space-0-5));
+}
+
+.message__content h3,
+.message__content h4,
+.message__content h5,
+.message__content h6 {
+  margin-bottom: calc(-1 * var(--space-1));
+}
+
+.message__content h1 {
+  font-size: var(--text-3xl);
+  letter-spacing: var(--tracking-tight);
+}
+
+.message__content h2 {
+  font-size: var(--text-2xl);
+  letter-spacing: -0.02em;
+}
+
+.message__content h3 {
+  font-size: var(--text-xl);
+}
+
+.message__content h4 {
+  font-size: var(--text-lg);
+}
+
+.message__content h5 {
+  font-size: var(--text-base);
+  color: var(--muted-strong);
+}
+
+/* One pixel under body: h6 terminates the ladder without dropping to caption
+ * size, and the scale has no 13px step to name. */
+.message__content h6 {
+  font-size: calc(var(--text-base) - 1px);
+  color: var(--muted);
+}
+
 .message__content p,
 .message__content ul,
 .message__content ol,
