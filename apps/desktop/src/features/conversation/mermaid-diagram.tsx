@@ -400,30 +400,54 @@ function MermaidViewer({
   );
 }
 
+/**
+ * Width a node label wraps at, in CSS pixels.
+ *
+ * Upstream defaults this to 120px, narrower than most node labels an assistant writes:
+ * "DesktopAppStore" breaks after eleven characters. The text has no break opportunity
+ * there, so the wrap lands mid-word and a realistic flowchart collapses into a
+ * two-hundred-pixel column of stacked fragments. 280px holds a typical label on one line
+ * and still fits two long ones side by side within the transcript measure.
+ */
+const LABEL_WRAP_WIDTH = 280;
+
+function mermaidConfig(tokens?: ThemeTokens) {
+  return {
+    startOnLoad: false,
+    securityLevel: "strict" as const,
+    htmlLabels: false,
+    // The transcript shows its own fallback for a diagram it cannot parse. Mermaid's
+    // error renderer is not used, and asking for it would draw into a temporary node
+    // it appends to the render host and then leaves behind on the parse-error path.
+    suppressErrorRendering: true,
+    theme: "base" as const,
+    // Each diagram family that wraps node labels reads the width from its own block.
+    flowchart: { wrappingWidth: LABEL_WRAP_WIDTH },
+    agentflow: { wrappingWidth: LABEL_WRAP_WIDTH },
+    state: { wrappingWidth: LABEL_WRAP_WIDTH },
+    usecase: { wrappingWidth: LABEL_WRAP_WIDTH },
+    ...(tokens ? { themeVariables: themeVariables(tokens) } : {}),
+  };
+}
+
+function themeVariables(tokens: ThemeTokens) {
+  return {
+    background: tokens["--main"] ?? "transparent",
+    primaryColor: tokens["--surface-muted"] ?? tokens["--surface"] ?? "#ffffff",
+    primaryTextColor: tokens["--text-strong"] ?? "#111111",
+    primaryBorderColor: tokens["--line-strong"] ?? "#888888",
+    lineColor: tokens["--muted-strong"] ?? "#666666",
+    secondaryColor: tokens["--surface"] ?? "#ffffff",
+    tertiaryColor: tokens["--code-block-bg"] ?? "transparent",
+    textColor: tokens["--text"] ?? tokens["--text-strong"] ?? "#111111",
+    fontFamily: "var(--font-mono)",
+  };
+}
+
 function renderMermaidSvg(code: string, tokens: ThemeTokens): Promise<string> {
   return enqueueMermaidRender(async () => {
     const mermaid = await loadMermaid();
-    mermaid.initialize({
-      startOnLoad: false,
-      securityLevel: "strict",
-      htmlLabels: false,
-      // The transcript shows its own fallback for a diagram it cannot parse. Mermaid's
-      // error renderer is not used, and asking for it would draw into a temporary node
-      // it appends to the render host and then leaves behind on the parse-error path.
-      suppressErrorRendering: true,
-      theme: "base",
-      themeVariables: {
-        background: tokens["--main"] ?? "transparent",
-        primaryColor: tokens["--surface-muted"] ?? tokens["--surface"] ?? "#ffffff",
-        primaryTextColor: tokens["--text-strong"] ?? "#111111",
-        primaryBorderColor: tokens["--line-strong"] ?? "#888888",
-        lineColor: tokens["--muted-strong"] ?? "#666666",
-        secondaryColor: tokens["--surface"] ?? "#ffffff",
-        tertiaryColor: tokens["--code-block-bg"] ?? "transparent",
-        textColor: tokens["--text"] ?? tokens["--text-strong"] ?? "#111111",
-        fontFamily: "var(--font-mono)",
-      },
-    });
+    mermaid.initialize(mermaidConfig(tokens));
     const id = `pi-mermaid-${++renderSequence}`;
     const host = createMermaidRenderHost();
     try {
@@ -471,13 +495,7 @@ function createMermaidRenderHost(): HTMLDivElement {
 
 function loadMermaid(): Promise<MermaidModule> {
   mermaidPromise ??= import("mermaid").then(({ default: mermaid }) => {
-    mermaid.initialize({
-      startOnLoad: false,
-      securityLevel: "strict",
-      htmlLabels: false,
-      suppressErrorRendering: true,
-      theme: "base",
-    });
+    mermaid.initialize(mermaidConfig());
     return mermaid;
   });
   return mermaidPromise;

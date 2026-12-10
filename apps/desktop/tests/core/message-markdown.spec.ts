@@ -48,6 +48,17 @@ const mermaidResponse = [
   "```",
 ].join("\n");
 
+// Both labels are wider than upstream's 120px wrap width but fit on one line at the
+// app's: at 120 this diagram collapses into a column of "DesktopAppSt"/"ore" fragments.
+const longLabelMermaidResponse = [
+  "## Wide label proof",
+  "",
+  "```mermaid",
+  "flowchart TD",
+  '  A["DesktopAppStore"] --> B["Renderer feature"]',
+  "```",
+].join("\n");
+
 const codeLanguagesResponse = [
   "## Code languages proof",
   "",
@@ -361,6 +372,71 @@ test("previews Mermaid diagrams and opens a zoomable viewer", async () => {
     await window.keyboard.press("Escape");
     await expect(viewer).toHaveCount(0);
     await expect(expand).toBeFocused();
+  } finally {
+    await secondRun.close();
+  }
+});
+
+test("keeps Mermaid node labels whole instead of wrapping them mid-word", async () => {
+  test.setTimeout(90_000);
+  const userDataDir = await makeUserDataDir();
+  const workspacePath = await makeWorkspace("message-mermaid-labels-workspace");
+  const firstRun = await launchDesktop(userDataDir, {
+    initialWorkspaces: [workspacePath],
+    testMode: "background",
+  });
+
+  let workspaceId = "";
+  let sessionId = "";
+  try {
+    const window = await firstRun.firstWindow();
+    await waitForWorkspaceByPath(window, workspacePath);
+    await createNamedThread(window, "Wide label thread");
+    const state = await getDesktopState(window);
+    workspaceId = state.selectedWorkspaceId;
+    sessionId = state.selectedSessionId;
+  } finally {
+    await firstRun.close();
+  }
+
+  const sessionFilePath = await sessionFilePathFromCatalog(userDataDir, { workspaceId, sessionId });
+  await appendMessagesToSessionFile(sessionFilePath, [
+    { role: "user", text: "Show a diagram with long labels." },
+    { role: "assistant", text: longLabelMermaidResponse },
+  ]);
+
+  const secondRun = await launchDesktop(userDataDir, { testMode: "background" });
+  try {
+    const window = await secondRun.firstWindow();
+    await waitForWorkspaceByPath(window, workspacePath);
+    const diagram = window
+      .locator(".timeline-item--assistant", { hasText: "Wide label proof" })
+      .getByTestId("mermaid-diagram");
+    await expect(diagram).toHaveAttribute("data-state", "ready", { timeout: 20_000 });
+
+    const drawn = await diagram.evaluate((element) => {
+      const svg = element.querySelector("svg");
+      if (!svg) {
+        throw new Error("Expected a rendered diagram");
+      }
+      return {
+        intrinsicWidth: svg.viewBox.baseVal.width,
+        labelLines: [
+          ...new Set(
+            [...svg.querySelectorAll("tspan")].map((tspan) => tspan.textContent?.trim() ?? ""),
+          ),
+        ].filter(Boolean),
+      };
+    });
+
+    // Upstream's 120px wrap cuts this label into "DesktopAppSt" and "ore" because the
+    // word has no break opportunity before the wrap width; at the app's wrap width it
+    // stays whole.
+    expect(drawn.labelLines).toContain("DesktopAppStore");
+    expect(drawn.labelLines).not.toContain("DesktopAppSt");
+    // Both labels then size their nodes, so the diagram is no longer the 168px-wide
+    // column upstream's wrap width produced.
+    expect(drawn.intrinsicWidth).toBeGreaterThan(200);
   } finally {
     await secondRun.close();
   }
