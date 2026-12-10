@@ -1142,7 +1142,7 @@
 }
 
 .message__table-scroll {
-  width: max-content;
+  width: fit-content;
   max-width: 100%;
   min-width: 0;
   justify-self: start;
@@ -1150,8 +1150,16 @@
   overscroll-behavior-inline: contain;
 }
 
+/* Table columns are sized by their widest unbreakable token (min-content), so the
+ * policy below decides what may wrap and what keeps its content width:
+ *   - prose and mixed columns absorb the measure, breaking at word and `<wbr>`
+ *   - atomic columns (numbers, IDs, hashes) stay on one line
+ * `break-word` rather than `anywhere` on purpose: it breaks a token only when it
+ * cannot fit, and unlike `anywhere` it does not shrink the column's minimum, so a
+ * pathological token scrolls the table instead of shredding the prose beside it. */
 .message__table-scroll table {
-  width: max-content;
+  width: auto;
+  max-width: 100%;
   border-collapse: collapse;
   font-size: 0.95em;
 }
@@ -1162,6 +1170,17 @@
   border: 1px solid var(--line);
   text-align: left;
   vertical-align: top;
+  overflow-wrap: break-word;
+}
+
+.message__table-scroll :is(th, td)[data-nowrap] {
+  white-space: nowrap;
+}
+
+/* Inline code inside a wrapping cell may break mid-identifier before the column
+ * is allowed to grow; `anywhere` is the only property that lowers the minimum. */
+.message__table-scroll :is(th, td):not([data-nowrap]) code {
+  overflow-wrap: anywhere;
 }
 
 .message__table-scroll th {

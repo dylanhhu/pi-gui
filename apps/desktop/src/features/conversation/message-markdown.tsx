@@ -1,8 +1,18 @@
-import { Children, isValidElement, memo, useMemo, type ReactNode } from "react";
+import {
+  Children,
+  Fragment,
+  isValidElement,
+  memo,
+  useMemo,
+  type ReactNode,
+  type ThHTMLAttributes,
+} from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { MermaidDiagram } from "./mermaid-diagram";
 import { isMermaidCodeClassName } from "./mermaid-sizing";
+import { remarkTableColumnHints } from "./table-column-hints";
+import { softBreakSegments } from "./table-soft-breaks";
 import { HighlightedCodeBlock } from "../../ui/highlighted-code-block";
 import { languageForFence } from "../../ui/syntax-highlight";
 import {
@@ -11,7 +21,7 @@ import {
   type WorkspaceFileLine,
 } from "./workspace-file-line";
 
-const REMARK_PLUGINS = [remarkGfm];
+const REMARK_PLUGINS = [remarkGfm, remarkTableColumnHints()];
 
 function markdownComponents(
   onOpenWorkspaceFileLine?: (target: WorkspaceFileLine) => void,
@@ -64,7 +74,51 @@ function markdownComponents(
         <table>{children}</table>
       </div>
     ),
+    th: (props) => tableCell("th", props),
+    td: (props) => tableCell("td", props),
   };
+}
+
+/**
+ * Renders a table cell, adding zero-width break opportunities inside long tokens
+ * (`snake_case` names, dotted paths, hex blobs). Table columns are sized by their
+ * widest unbreakable token, so one 32-character checksum can otherwise starve the
+ * prose column beside it. `<wbr>` is a DOM element with no text content, so copied
+ * cells still read back as the original identifier.
+ */
+function tableCell(Tag: "th" | "td", props: TableCellProps) {
+  const { node, children, ...rest } = props;
+  void node;
+  return <Tag {...rest}>{withSoftBreaks(children)}</Tag>;
+}
+
+/** `node` is react-markdown's hast element; it must not reach the DOM. */
+type TableCellProps = ThHTMLAttributes<HTMLTableCellElement> & { node?: unknown };
+
+/** Adds `<wbr>` inside long tokens of each string child; elements keep their own text. */
+function withSoftBreaks(children: ReactNode): ReactNode {
+  return Children.map(children, (child) =>
+    typeof child === "string" ? breakLongTokens(child) : child,
+  );
+}
+
+function breakLongTokens(text: string): ReactNode {
+  return text.split(/(\s+)/).map((piece, index) => {
+    const segments = softBreakSegments(piece);
+    if (segments.length <= 1) {
+      return piece;
+    }
+    return (
+      <Fragment key={index}>
+        {segments.map((segment, segmentIndex) => (
+          <Fragment key={segmentIndex}>
+            {segment}
+            {segmentIndex < segments.length - 1 ? <wbr /> : null}
+          </Fragment>
+        ))}
+      </Fragment>
+    );
+  });
 }
 
 const PLAIN_MARKDOWN_COMPONENTS = markdownComponents();
@@ -108,7 +162,7 @@ export const MessageMarkdown = memo(function MessageMarkdown({
   const remarkPlugins = useMemo(
     () =>
       onOpenWorkspaceFileLine
-        ? [remarkGfm, remarkWorkspaceFileLines(workspacePath ?? null)]
+        ? [remarkGfm, remarkWorkspaceFileLines(workspacePath ?? null), remarkTableColumnHints()]
         : REMARK_PLUGINS,
     [onOpenWorkspaceFileLine, workspacePath],
   );

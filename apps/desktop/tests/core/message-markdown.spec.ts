@@ -75,7 +75,11 @@ const tableResponse = [
   "",
   "| Package | Platform | Architecture | Artifact | Checksum | Distribution channel |",
   "| --- | --- | --- | --- | --- | --- |",
-  `| desktop | macOS | arm64 | ${"pi-gui-release-artifact-".repeat(4)}.dmg | ${"abcdef0123456789".repeat(4)} | GitHub prerelease with automatic updates |`,
+  `| desktop | macOS | arm64 | ${"pi-gui-release-artifact-".repeat(4)}.dmg | ${"abcdef0123456789".repeat(4)} | GitHub prerelease with automatic updates through the updater feed |`,
+  "",
+  "| Token | Note |",
+  "| --- | --- |",
+  `| ${"unbreakabletoken".repeat(12)} | No break opportunity exists in this cell |`,
 ].join("\n");
 
 test("renders markdown formatting in assistant responses", async () => {
@@ -362,7 +366,7 @@ test("previews Mermaid diagrams and opens a zoomable viewer", async () => {
   }
 });
 
-test("keeps compact GFM tables content-sized and scrolls wide tables locally", async () => {
+test("sizes table columns by content and wraps the prose column", async () => {
   test.setTimeout(60_000);
   const userDataDir = await makeUserDataDir();
   const workspacePath = await makeWorkspace("message-markdown-tables-workspace");
@@ -400,7 +404,7 @@ test("keeps compact GFM tables content-sized and scrolls wide tables locally", a
     });
     await expect(messageRow).toBeVisible();
     const tableScrollers = messageRow.locator(".message__table-scroll");
-    await expect(tableScrollers).toHaveCount(2);
+    await expect(tableScrollers).toHaveCount(3);
 
     await expect
       .poll(() =>
@@ -408,20 +412,45 @@ test("keeps compact GFM tables content-sized and scrolls wide tables locally", a
           const content = element.querySelector<HTMLElement>(".message__content");
           const transcript = document.querySelector<HTMLElement>('[data-testid="transcript"]');
           const scrollers = element.querySelectorAll<HTMLElement>(".message__table-scroll");
-          if (!content || !transcript || scrollers.length !== 2) {
-            throw new Error("Expected message content, transcript, and two table scrollers");
+          if (!content || !transcript || scrollers.length !== 3) {
+            throw new Error("Expected message content, transcript, and three table scrollers");
           }
 
           const compact = scrollers[0];
           const wide = scrollers[1];
+          const unbreakable = scrollers[2];
           const tolerance = 1;
+          const wrapsWithinOneLine = (cell: HTMLElement): boolean =>
+            cell.clientHeight <= Number.parseFloat(getComputedStyle(cell).lineHeight) * 1.5;
+          const wideCells = [...wide.querySelectorAll<HTMLElement>("tbody td")];
+          const pinned = [...wide.querySelectorAll<HTMLElement>("tbody td[data-nowrap]")];
+          const pinnedText = (cell: HTMLElement): string => (cell.textContent ?? "").trim();
+          const breakPoints = (cell: HTMLElement): number => cell.querySelectorAll("wbr").length;
           return {
             compactUsesContentWidth: compact.clientWidth < content.clientWidth - 80,
             compactNeedsNoHorizontalScroll: compact.scrollWidth <= compact.clientWidth + tolerance,
             wideStaysWithinContent:
               wide.getBoundingClientRect().right <=
               content.getBoundingClientRect().right + tolerance,
-            wideHasLocalHorizontalScroll: wide.scrollWidth > wide.clientWidth + tolerance,
+            // The prose column wraps into the measure instead of scrolling.
+            wideNeedsNoHorizontalScroll: wide.scrollWidth <= wide.clientWidth + tolerance,
+            wideProseColumnWrapped: wideCells.some((cell) => !wrapsWithinOneLine(cell)),
+            // Pinned columns keep their content: nothing is clipped or squeezed.
+            widePinnedColumnsFit: pinned.every(
+              (cell) => cell.scrollWidth <= cell.clientWidth + tolerance,
+            ),
+            // A pinned short identifier holds its column instead of splitting at a
+            // delimiter; a long checksum is allowed break points so it cannot starve
+            // the prose column beside it.
+            pinnedShortIdentifiersHold: pinned
+              .filter((cell) => pinnedText(cell).length > 0 && pinnedText(cell).length < 24)
+              .every((cell) => breakPoints(cell) === 0),
+            pinnedLongTokensGetRelief: pinned
+              .filter((cell) => pinnedText(cell).length >= 32)
+              .every((cell) => breakPoints(cell) > 0),
+            // A cell with no break opportunity still falls back to local scrolling.
+            unbreakableTokenScrollsLocally:
+              unbreakable.scrollWidth > unbreakable.clientWidth + tolerance,
             transcriptHasNoHorizontalOverflow:
               transcript.scrollWidth <= transcript.clientWidth + tolerance,
           };
@@ -431,7 +460,12 @@ test("keeps compact GFM tables content-sized and scrolls wide tables locally", a
         compactUsesContentWidth: true,
         compactNeedsNoHorizontalScroll: true,
         wideStaysWithinContent: true,
-        wideHasLocalHorizontalScroll: true,
+        wideNeedsNoHorizontalScroll: true,
+        wideProseColumnWrapped: true,
+        widePinnedColumnsFit: true,
+        pinnedShortIdentifiersHold: true,
+        pinnedLongTokensGetRelief: true,
+        unbreakableTokenScrollsLocally: true,
         transcriptHasNoHorizontalOverflow: true,
       });
   } finally {
