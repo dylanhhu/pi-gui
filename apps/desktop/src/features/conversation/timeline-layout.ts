@@ -14,6 +14,11 @@ export interface TimelineRow {
   readonly height: number;
 }
 export const TIMELINE_GAP = 16;
+/** At-rest breathing room above the first row. It scrolls away with the transcript
+ * because the scroller itself meets the header, so clipped content can fade at the edge. */
+export const TIMELINE_TOP_INSET = 24;
+/** At-rest breathing room below the last row, inside the scrollable extent. */
+export const TIMELINE_BOTTOM_INSET = 16;
 export const TIMELINE_OVERSCAN = 720;
 
 export function estimateRowHeight(item: DisplayTimelineItem, width: number): number {
@@ -121,7 +126,7 @@ export function layoutRows(
   width: number,
   estimates: Map<string, RowEstimate> = new Map(),
 ): readonly TimelineRow[] {
-  let top = 0;
+  let top = TIMELINE_TOP_INSET;
   return items.map((item) => {
     const cached = estimates.get(item.id);
     const estimate =
@@ -137,7 +142,7 @@ export function layoutRows(
 }
 export function totalRowHeight(rows: readonly TimelineRow[]): number {
   const last = rows.at(-1);
-  return last ? last.top + last.height : 0;
+  return last ? last.top + last.height + TIMELINE_BOTTOM_INSET : 0;
 }
 export function anchorAt(rows: readonly TimelineRow[], top: number): ReadingAnchor | null {
   const row = rows.find((candidate) => candidate.top + candidate.height > top) ?? rows.at(-1);

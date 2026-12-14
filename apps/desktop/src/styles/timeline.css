@@ -18,6 +18,11 @@
   margin-inline: auto;
 }
 
+/* Fixed loading/error/empty states have no virtual rows to carry the layout insets. */
+.timeline:not(.timeline--virtualized) {
+  padding-block: var(--timeline-top-inset) var(--timeline-bottom-inset);
+}
+
 /* Rows stay in normal flow (placed by margin and height) so text selection finds the
  * nearest line when a drag leaves the text; absolutely placed rows sent it to the top. */
 .timeline--virtualized {
@@ -69,6 +74,46 @@
    * lines up with the header and composer column on both sides. */
   padding-inline: var(--thread-gutter) calc(var(--thread-gutter) - var(--scrollbar-size));
   scrollbar-gutter: stable;
+  --transcript-edge-fade: var(--space-7);
+}
+
+/* Mask, not a gradient in the surface colour, because the transcript sits on a
+ * translucent surface. The mask stays anchored to the scrollport while rows scroll,
+ * and the state comes from the viewport scroll owner (see ui/scroll-fade.ts). */
+.timeline-pane--thread[data-scroll-fade="start"] {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--transcript-edge-fade));
+  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--transcript-edge-fade));
+}
+
+.timeline-pane--thread[data-scroll-fade="end"] {
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    #000 calc(100% - var(--transcript-edge-fade)),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    #000 calc(100% - var(--transcript-edge-fade)),
+    transparent 100%
+  );
+}
+
+/* Declared last because a single mask covers both edges: each state sets one gradient. */
+.timeline-pane--thread[data-scroll-fade="both"] {
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 var(--transcript-edge-fade),
+    #000 calc(100% - var(--transcript-edge-fade)),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 var(--transcript-edge-fade),
+    #000 calc(100% - var(--transcript-edge-fade)),
+    transparent 100%
+  );
 }
 
 .timeline-empty {
@@ -78,9 +123,13 @@
 }
 
 .timeline-jump {
-  position: sticky;
+  /* Outside the masked scrollport so a bottom fade never dims the button. */
+  position: absolute;
   bottom: 12px;
-  margin: 18px auto 0;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  margin: 0;
   display: block;
   padding: 10px 14px;
   border-radius: var(--radius-pill);
@@ -1260,6 +1309,7 @@
   flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
+  position: relative;
 }
 
 /* ---- Turn changes card -------------------------------------------------- */

@@ -8,6 +8,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import type { DisplayTimelineItem } from "../../../../contracts/timeline-types";
+import { resolveVerticalScrollFadeEdges } from "../../../ui/scroll-fade";
 import {
   anchorAt,
   compensateAnchorShift,
@@ -40,6 +41,13 @@ const MAX_SYNC_LAYOUT_PASSES = 8;
 
 function markLayout(pane: HTMLDivElement | null, layout: "settling" | "settled"): void {
   if (pane && pane.dataset.layout !== layout) pane.dataset.layout = layout;
+}
+
+/** The scroll owner marks faded edges before paint, including its own programmatic scrolls. */
+function markScrollFade(pane: HTMLDivElement | null): void {
+  if (!pane) return;
+  const fade = resolveVerticalScrollFadeEdges(pane);
+  if (pane.dataset.scrollFade !== fade) pane.dataset.scrollFade = fade;
 }
 
 /** The only writer of timeline scroll position. Size changes never select a new intent. */
@@ -177,6 +185,7 @@ export function useTimelineViewport({
         pane.querySelector<HTMLElement>(".timeline")?.clientWidth ?? pane.clientWidth,
       );
       current.height = pane.clientHeight;
+      markScrollFade(pane);
       if (width === current.width) {
         schedule();
         return;
@@ -207,6 +216,7 @@ export function useTimelineViewport({
     const current = model.current;
     if (!pane) return;
     if (!active || !transcriptReady) {
+      markScrollFade(pane);
       markLayout(pane, "settling");
       return;
     }
@@ -282,6 +292,7 @@ export function useTimelineViewport({
     } else {
       current.syncPasses = 0;
     }
+    markScrollFade(pane);
     markLayout(pane, measured && !current.frame ? "settled" : "settling");
     if (current.key) saved.current.set(current.key, destination(current.state));
     // The Working line is always last while a run goes; new activity is the content above it.
@@ -310,6 +321,7 @@ export function useTimelineViewport({
     if (!pane || !active) return;
     let draggingScrollbar = false;
     const read = () => {
+      markScrollFade(pane);
       const current = model.current;
       if (
         current.expectedScrollTop !== null &&

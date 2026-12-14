@@ -5,6 +5,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type RefObject,
 } from "react";
 import type {
@@ -22,7 +23,12 @@ import type { TranscriptAnnotations } from "./annotations/use-transcript-annotat
 import { ThreadSearchBar } from "./thread-search";
 import type { RunExtensionAction } from "./extension-card";
 import { TimelineItem } from "./timeline-item";
-import { sameRowContent, type TimelineRow } from "./timeline-layout";
+import {
+  sameRowContent,
+  TIMELINE_BOTTOM_INSET,
+  TIMELINE_TOP_INSET,
+  type TimelineRow,
+} from "./timeline-layout";
 import type { OpenTurnChange } from "./turn-changes-card";
 import type { WorkspaceFileLine } from "./workspace-file-line";
 import { SparkIcon } from "../../ui/icons";
@@ -146,7 +152,16 @@ export function ConversationTimeline({
   }, [transcript]);
   return (
     <ExtensionToolLabelsContext.Provider value={extensionToolLabels}>
-      <div className="timeline-surface" ref={surfaceRef}>
+      <div
+        className="timeline-surface"
+        ref={surfaceRef}
+        style={
+          {
+            "--timeline-top-inset": `${TIMELINE_TOP_INSET}px`,
+            "--timeline-bottom-inset": `${TIMELINE_BOTTOM_INSET}px`,
+          } as CSSProperties
+        }
+      >
         <div className="timeline-column">
           {threadSearch.isOpen ? (
             <ThreadSearchBar
@@ -223,17 +238,17 @@ export function ConversationTimeline({
                 ))}
               </div>
             )}
-            {!transcriptFailed && viewport.showJumpToLatest ? (
-              <button
-                className="timeline-jump"
-                data-testid="timeline-jump"
-                type="button"
-                onClick={viewport.jumpToLatest}
-              >
-                New activity below
-              </button>
-            ) : null}
           </div>
+          {!transcriptFailed && viewport.showJumpToLatest ? (
+            <button
+              className="timeline-jump"
+              data-testid="timeline-jump"
+              type="button"
+              onClick={viewport.jumpToLatest}
+            >
+              New activity below
+            </button>
+          ) : null}
         </div>
         {annotationSelection.layer}
       </div>

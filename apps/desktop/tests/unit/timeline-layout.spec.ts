@@ -8,6 +8,8 @@ import {
   recoverAnchor,
   visibleRows,
   totalRowHeight,
+  TIMELINE_BOTTOM_INSET,
+  TIMELINE_TOP_INSET,
   type RowEstimate,
 } from "../../src/features/conversation/timeline-layout";
 const message = (id: string, text = "test"): DisplayTimelineItem => ({
@@ -29,7 +31,7 @@ test("a measurement above the reading row moves its offset but preserves its anc
     ]),
     700,
   );
-  const anchor = anchorAt(before, 140)!;
+  const anchor = anchorAt(before, TIMELINE_TOP_INSET + 140)!;
   const after = layoutRows(
     items,
     new Map([
@@ -40,7 +42,16 @@ test("a measurement above the reading row moves its offset but preserves its anc
     700,
   );
   expect(anchor).toEqual({ rowId: "b", offsetWithinRow: 24 });
-  expect(resolveAnchor(after, anchor)).toBe(940);
+  expect(resolveAnchor(after, anchor)).toBe(TIMELINE_TOP_INSET + 940);
+});
+test("the first row starts below the top inset and the extent includes both insets", () => {
+  const rows = layoutRows([message("a")], new Map([["a", 100]]), 700);
+  expect(rows[0]!.top).toBe(TIMELINE_TOP_INSET);
+  expect(totalRowHeight(rows)).toBe(TIMELINE_TOP_INSET + 100 + TIMELINE_BOTTOM_INSET);
+  // Restoring the very top clamps the negative offset from the inset back to zero.
+  const atTop = anchorAt(rows, 0)!;
+  expect(atTop).toEqual({ rowId: "a", offsetWithinRow: -TIMELINE_TOP_INSET });
+  expect(resolveAnchor(rows, atTop)).toBe(0);
 });
 test("cold tall tails stay mounted while resolving the bottom without mounting history", () => {
   const items = Array.from({ length: 500 }, (_, i) =>

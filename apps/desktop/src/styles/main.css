@@ -54,7 +54,9 @@
    * panel edge; fixed chrome keeps the centered column via --thread-column. */
   --thread-gutter: 24px;
   --thread-column: min(920px, 100% - 2 * var(--thread-gutter));
-  padding-inline: 0;
+  /* The scroller meets the header so clipped transcript content can fade at the edge;
+   * the at-rest inset lives in the timeline layout and scrolls away. */
+  padding: 0;
 }
 
 .conversation {
@@ -794,7 +796,9 @@
 }
 
 .composer {
-  padding: 16px 24px 20px;
+  /* No top padding: the transcript scrollport meets the composer surface so clipped
+   * content fades at the card edge, while the timeline's bottom inset holds the gap. */
+  padding: 0 24px 20px;
   background: var(--main);
 }
 
@@ -1006,7 +1010,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin: 0 0 8px;
+  /* No canvas top padding remains above the thread scroller, so the notice keeps its own. */
+  margin: 24px 0 8px;
   padding: 8px 12px;
   border: 1px solid color-mix(in srgb, var(--warning) 45%, var(--line));
   border-left: 3px solid var(--warning);

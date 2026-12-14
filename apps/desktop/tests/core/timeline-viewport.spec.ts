@@ -10,6 +10,7 @@ import {
   jumpTimelineToBottom,
   scrollTimelineAwayFromBottom,
   getTimelineScrollMetrics,
+  waitForTimelineLayout,
   desktopShortcut,
 } from "../helpers/electron-app";
 
@@ -58,6 +59,123 @@ test("long messages stay windowed and wheel scrolling preserves the visible row 
     await expect
       .poll(async () => (await getTimelineScrollMetrics(p)).remainingFromBottom)
       .toBeLessThanOrEqual(2);
+  } finally {
+    await h.close();
+  }
+});
+
+test("the transcript scroller meets its chrome and fades content hidden at either edge", async () => {
+  test.setTimeout(90_000);
+  const h = await launchDesktop(await makeUserDataDir(), {
+    initialWorkspaces: [await makeWorkspace("viewport-top-fade")],
+    testMode: "background",
+  });
+  try {
+    const p = await h.firstWindow();
+    const state = await p.evaluate(() => window.piApp!.getState());
+    await createSessionViaIpc(p, state.selectedWorkspaceId!, "Top fade");
+    await seedTranscriptMessages(h, p, {
+      count: 30,
+      textFactory: (i) => `Fade row ${i}. ` + "Text ".repeat(80),
+    });
+    const fadeState = () =>
+      p.evaluate(() => {
+        const pane = document.querySelector<HTMLElement>('[data-testid="timeline-pane"]')!;
+        const topbar = document.querySelector<HTMLElement>(".topbar")!;
+        const composer = document.querySelector<HTMLElement>(".composer__surface")!;
+        const styles = getComputedStyle(pane);
+        return {
+          fade: pane.getAttribute("data-scroll-fade"),
+          masked: styles.maskImage !== "none",
+          flushTop:
+            Math.abs(pane.getBoundingClientRect().top - topbar.getBoundingClientRect().bottom) <= 1,
+          flushBottom:
+            Math.abs(pane.getBoundingClientRect().bottom - composer.getBoundingClientRect().top) <=
+            1,
+        };
+      });
+    const scrollTo = (target: "top" | "middle") =>
+      p.evaluate((position) => {
+        const pane = document.querySelector<HTMLDivElement>('[data-testid="timeline-pane"]')!;
+        pane.scrollTop =
+          position === "top" ? 0 : Math.min(300, pane.scrollHeight - pane.clientHeight);
+        pane.dispatchEvent(new Event("scroll", { bubbles: true }));
+      }, target);
+
+    await jumpTimelineToBottom(p);
+    await waitForTimelineLayout(p);
+    await expect.poll(fadeState).toEqual({
+      fade: "start",
+      masked: true,
+      flushTop: true,
+      flushBottom: true,
+    });
+    await expect
+      .poll(() =>
+        p.evaluate(() => {
+          const pane = document.querySelector<HTMLElement>('[data-testid="timeline-pane"]')!;
+          const rows = [...pane.querySelectorAll<HTMLElement>("[data-message-id]")];
+          const last = rows.reduce(
+            (bottom, row) => Math.max(bottom, row.getBoundingClientRect().bottom),
+            -Infinity,
+          );
+          return Math.abs(pane.getBoundingClientRect().bottom - last - 16) <= 1;
+        }),
+      )
+      .toBe(true);
+
+    await scrollTo("top");
+    await expect.poll(fadeState).toEqual({
+      fade: "end",
+      masked: true,
+      flushTop: true,
+      flushBottom: true,
+    });
+    await expect
+      .poll(() =>
+        p.evaluate(() => {
+          const pane = document.querySelector<HTMLElement>('[data-testid="timeline-pane"]')!;
+          const rows = [...pane.querySelectorAll<HTMLElement>("[data-message-id]")];
+          const first = rows.reduce(
+            (top, row) => Math.min(top, row.getBoundingClientRect().top),
+            Infinity,
+          );
+          return Math.abs(first - pane.getBoundingClientRect().top - 24) <= 1;
+        }),
+      )
+      .toBe(true);
+
+    await scrollTo("middle");
+    await expect.poll(fadeState).toEqual({
+      fade: "both",
+      masked: true,
+      flushTop: true,
+      flushBottom: true,
+    });
+
+    const nextState = await p.evaluate(() => window.piApp!.getState());
+    await createSessionViaIpc(p, nextState.selectedWorkspaceId!, "Short thread");
+    await seedTranscriptMessages(h, p, { count: 1, textFactory: () => "Short thread" });
+    await expect(p.getByTestId("transcript")).toContainText("Short thread");
+    await waitForTimelineLayout(p);
+    await expect
+      .poll(() =>
+        p.evaluate(() => {
+          const pane = document.querySelector<HTMLElement>('[data-testid="timeline-pane"]')!;
+          return {
+            fade: pane.getAttribute("data-scroll-fade"),
+            masked: getComputedStyle(pane).maskImage !== "none",
+            fits: pane.scrollHeight <= pane.clientHeight,
+          };
+        }),
+      )
+      .toEqual({ fade: "none", masked: false, fits: true });
+    await expect.poll(fadeState).toEqual({
+      fade: "none",
+      masked: false,
+      flushTop: true,
+      flushBottom: true,
+    });
   } finally {
     await h.close();
   }
