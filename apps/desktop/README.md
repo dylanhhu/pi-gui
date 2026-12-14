@@ -164,6 +164,22 @@ For a visible send/stream/tool/restart journey without injected assistant events
 - Picker tests rely on macOS Accessibility/UI scripting. If folder or image picker automation cannot type into the dialog, check system Accessibility permissions first.
 - `production` open-panel coverage also relies on macOS Accessibility/UI scripting and should be run with the app kept frontmost.
 
+## Parallelism
+
+`PI_APP_TEST_WORKERS` sets the worker count; the default is one, except local Linux background runs, which use three. Tests inside one file stay serial, so the speedup comes from separate spec files.
+
+```bash
+PI_APP_TEST_WORKERS=4 pnpm --filter @pi-gui/desktop run test:e2e:core
+```
+
+- `unit`: parallelize freely, no Electron process
+- `core`: four workers is a safe default; up to six on a many-core machine
+- `live`: one or two, since each run costs provider usage
+- `native`, `production`, `perf`: one worker, run alone
+- Beyond one process, build once and then shard with `--shard=i/N` instead of invoking a lane script per shard
+
+Details and the reason each lane differs are in [`tests/AGENTS.md`](./tests/AGENTS.md).
+
 ## Playwright Vs Computer Use
 
 Prefer the repo lanes first. They are deterministic, scriptable, and the right source of truth for normal development and CI.

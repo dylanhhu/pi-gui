@@ -22,6 +22,29 @@ Apply these rules under `apps/desktop/tests/`.
 - Report which evidence actually ran: fixture-backed Electron, deterministic runtime integration, real-provider conversation, native OS, or packaged artifact. For visible conversation proof without injected events, use the checked-in [verify-pi-gui skill](../../../.agents/skills/verify-pi-gui/SKILL.md); its settings smoke is not conversation proof.
 - Real-auth `live` specs must opt in explicitly via `PI_APP_REAL_AUTH=1` plus `PI_APP_REAL_AUTH_SOURCE_DIR=/absolute/path/to/agent`; raw spec discovery may skip without these, but an explicitly requested live lane must fail preflight rather than report an all-skipped success.
 
+## Focus and parallelism
+
+- `core` and most `live` lanes already run with `PI_APP_TEST_MODE=background`: the window is created hidden and never shown, so a run does not steal focus. Do not set that variable manually.
+- Worker count comes from `PI_APP_TEST_WORKERS`, defaulting to one everywhere except local Linux background runs, which use three.
+- Tests inside one file stay serial; `fullyParallel: false` is guard-enforced. The speedup comes from separate spec files.
+
+| Lane         | Workers    | Why                                                                                   |
+| ------------ | ---------- | ------------------------------------------------------------------------------------- |
+| `unit`       | 8 or more  | imports app modules directly and launches no Electron process                         |
+| `core`       | 4, up to 6 | hidden windows keep several apps safe; raise further only while wall time still falls |
+| `live`       | 1 to 2     | costs provider usage; `extension-pr-review.spec.ts` calls `focusWindow()`             |
+| `native`     | 1, alone   | foreground and focus-sensitive by construction                                        |
+| `production` | 1, alone   | packaged artifacts and real macOS panels need the app frontmost                       |
+| `perf`       | 1, alone   | concurrent load corrupts the profile it records                                       |
+
+- `dev` and `demo` specs run one at a time; they are opt-in and record reload markers or video.
+- Shard across processes only after a single `pnpm --dir apps/desktop run build`. `--shard=i/N` is a supported contract, and the four-shard split is proven disjoint and complete.
+- Do not invoke `test:e2e:core` once per shard; every invocation rebuilds before running.
+
+```bash
+PI_APP_TEST_WORKERS=4 pnpm --filter @pi-gui/desktop run test:e2e:core
+```
+
 ## Flaky tests
 
 - A flake is a bug in the test or the product. Never retry, skip, quarantine or raise a timeout to get green: find the race, fix it, and say what it was.
