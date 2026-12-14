@@ -39,8 +39,6 @@ test("opaque blobs are chunked so one hash cannot starve a table", () => {
 });
 
 test("tokens without delimiters or case changes are left alone unless they are blobs", () => {
-  expect(softBreakSegments("internationalizationmantra")).toEqual([
-    "internationalizationmantra",
-  ]);
+  expect(softBreakSegments("internationalizationmantra")).toEqual(["internationalizationmantra"]);
   expect(softBreakSegments("a".repeat(40))).toEqual(["a".repeat(40)]);
 });
