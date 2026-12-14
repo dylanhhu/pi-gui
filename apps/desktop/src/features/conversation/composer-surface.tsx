@@ -16,6 +16,7 @@ import type {
   ComposerSlashOptionEmptyState,
 } from "./composer-commands";
 import { hasFilesInDataTransfer } from "./composer-attachments";
+import { pasteMarkdownLink } from "./composer-link-paste";
 import { ExtensionDock, type ExtensionDockModel } from "../extensions/extension-session-ui";
 import {
   ExtensionIcon,
@@ -171,11 +172,27 @@ export function ComposerSurface({
     onComposerDrop(event);
   };
 
+  // A web link pasted over selected text belongs to the draft, not to the caller's
+  // attachment handling.
+  const handlePaste = (event: ClipboardEvent<HTMLDivElement>) => {
+    const linkPaste = pasteMarkdownLink(event, composerRef.current, composerDraft);
+    if (linkPaste.kind === "ignored") {
+      onComposerPaste(event);
+      return;
+    }
+    if (linkPaste.kind === "manual") {
+      setComposerDraft(linkPaste.draft);
+      requestAnimationFrame(() => {
+        composerRef.current?.setSelectionRange(linkPaste.caret, linkPaste.caret);
+      });
+    }
+  };
+
   return (
     <div
       className={`composer__surface ${isDragActive ? "composer__surface--drag-active" : ""}`}
       data-testid={`${textareaTestId}-surface`}
-      onPaste={onComposerPaste}
+      onPaste={handlePaste}
       onDragEnter={handleDragEnter}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}

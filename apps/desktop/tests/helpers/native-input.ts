@@ -31,6 +31,46 @@ export async function pasteTinyPngViaClipboard(
   await expect(window.locator(".composer-attachment")).toBeVisible();
 }
 
+/**
+ * Dispatches a text paste at the composer. Returns whether the app cancelled the event,
+ * which separates "the paste handler took the text" from "the browser would have pasted it".
+ */
+export async function pasteTextIntoComposer(
+  window: Page,
+  text: string,
+  composerTestId = "composer",
+): Promise<boolean> {
+  return window.evaluate(
+    ({ pastedText, testId }) => {
+      const composer = document.querySelector<HTMLTextAreaElement>(`[data-testid='${testId}']`);
+      if (!composer) {
+        throw new Error(`Composer was unavailable for test id: ${testId}`);
+      }
+      const transfer = new DataTransfer();
+      transfer.setData("text/plain", pastedText);
+      const event = new Event("paste", { bubbles: true, cancelable: true });
+      Object.defineProperty(event, "clipboardData", { configurable: true, value: transfer });
+      return !composer.dispatchEvent(event);
+    },
+    { pastedText: text, testId: composerTestId },
+  );
+}
+
+/** Pastes text through the real Electron clipboard, the way a user's paste arrives. */
+export async function pasteTextViaClipboard(
+  harness: DesktopHarness,
+  window: Page,
+  text: string,
+  composerTestId = "composer",
+): Promise<void> {
+  const composer = window.getByTestId(composerTestId);
+  await composer.focus();
+  await harness.electronApp.evaluate(({ clipboard }, value) => {
+    clipboard.writeText(value);
+  }, text);
+  await composer.press(desktopShortcut("V"));
+}
+
 export async function pasteTinyPngFromClipboardFiles(
   window: Page,
   fileName = "screenshot.png",
