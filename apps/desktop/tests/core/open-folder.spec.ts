@@ -21,10 +21,22 @@ test("adds a workspace from the empty state button using a stubbed folder select
 
   try {
     const window = await harness.firstWindow();
-    await expect(window.getByTestId("empty-state")).toBeVisible();
+    const emptyState = window.getByTestId("empty-state");
+    const openButton = emptyState.getByRole("button", { name: "Open first folder" });
+    await expect(emptyState).toBeVisible();
+
+    await expect
+      .poll(async () => {
+        const [description, button] = await Promise.all([
+          emptyState.locator("p").boundingBox(),
+          openButton.boundingBox(),
+        ]);
+        return description && button ? button.y - description.y - description.height : 0;
+      })
+      .toBeGreaterThanOrEqual(8);
 
     await stubNextOpenDialog(harness, [workspacePath]);
-    await window.getByRole("button", { name: "Open first folder" }).click();
+    await openButton.click();
 
     await expect
       .poll(
