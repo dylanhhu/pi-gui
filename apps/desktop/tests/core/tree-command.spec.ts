@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import {
   desktopShortcut,
@@ -22,11 +23,18 @@ test("opens /tree from the composer, navigates branches, and blocks it on the ne
   const workspacePath = await makeWorkspace("tree-command-workspace");
   await seedAgentDir(agentDir);
   const fixture = await seedBranchedTreeSessionFixture(agentDir, workspacePath);
+  // Pi always loads user skills from $HOME/.agents/skills, which ignores the agent dir.
+  // A skill whose name contains "tree" would answer a bare `/tree` query on the
+  // new-thread surface, where the host command is deliberately withheld, so hold HOME
+  // empty to keep the query resolving to nothing.
+  const fakeHome = join(userDataDir, "home");
+  await mkdir(fakeHome, { recursive: true });
 
   const harness = await launchDesktop(userDataDir, {
     agentDir,
     initialWorkspaces: [workspacePath],
     testMode: "background",
+    envOverrides: { HOME: fakeHome },
   });
 
   try {
