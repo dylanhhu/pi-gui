@@ -1163,6 +1163,19 @@
   color: var(--muted-strong);
 }
 
+/* A Markdown rule is a section boundary in prose, so it borrows the transcript's
+ * own dividers (the turn marker and summary rows): one hairline in the border token
+ * across the full measure. The UA's inset border and 0.5em margins are what made the
+ * default look foreign inside the grid. Space is symmetric, unlike a heading, which
+ * binds to the block it introduces; 4px on the 12px grid gap puts it in the same
+ * 16px rhythm as the timeline's row gap, where the turn marker lives. */
+.message__content hr {
+  height: 1px;
+  margin: var(--space-1) 0;
+  border: 0;
+  background: var(--line);
+}
+
 .message__content a {
   color: var(--accent);
   text-decoration: none;
