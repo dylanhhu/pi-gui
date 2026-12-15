@@ -11,6 +11,10 @@ import {
   toolOutputText,
   toolStatusMeta,
 } from "../../src/features/conversation/tool-call/describe";
+import {
+  readRange,
+  splitReadNotice,
+} from "../../src/features/conversation/tool-call/read-presentation";
 import { resolveToolRow } from "../../src/features/conversation/tool-call/registry";
 
 function toolCall(overrides: Partial<TimelineToolCall> = {}): TimelineToolCall {
@@ -171,6 +175,67 @@ test("draws a file change only when its result holds a diff", () => {
   expect(noDiff.kind).toBe("generic");
   // A failed write still offers the file in Changes.
   expect(noDiff.filePath).toBe("docs/notes.md");
+});
+
+test("draws a read call as its file and range", () => {
+  const row = resolveToolRow({
+    item: toolCall({
+      toolName: "read",
+      status: "success",
+      durationMs: 12,
+      input: { path: "src/features/app.ts", offset: 10, limit: 20 },
+      output: {
+        content: [
+          {
+            type: "text",
+            text: "line ten\nline eleven\n\n[Showing lines 10-29 of 200. Use offset=30 to continue.]",
+          },
+        ],
+      },
+    }),
+  });
+  expect(row.kind).toBe("read");
+  expect(textOf(row.summary)).toBe("src/features/app.ts:10-29");
+  expect(row.title).toBe("src/features/app.ts:10-29");
+  expect(row.meta).toBe("read · done · 12ms");
+  const body = textOf(row.body?.() ?? null);
+  // The file text is rendered by the highlighter, which receives it as a prop; the notice
+  // and its position in the footer are what this row adds on top of the plain text.
+  expect(body).toContain("Showing lines 10-29 of 200. Use offset=30 to continue.");
+  expect(body).not.toContain("line ten");
+});
+
+test("reads a range and splits Pi's truncation notice from the file text", () => {
+  expect(readRange({ path: "a.ts" })).toBeUndefined();
+  expect(readRange({ path: "a.ts", offset: 5 })).toEqual({ from: 5 });
+  expect(readRange({ path: "a.ts", limit: 10 })).toEqual({ from: 1, to: 10 });
+  expect(readRange({ path: "a.ts", offset: 5, limit: 10 })).toEqual({ from: 5, to: 14 });
+  expect(readRange("a.ts")).toBeUndefined();
+
+  expect(splitReadNotice("body only")).toEqual({ text: "body only" });
+  expect(splitReadNotice("body\n\n[Unrelated bracket]")).toEqual({
+    text: "body\n\n[Unrelated bracket]",
+  });
+  expect(
+    splitReadNotice("body\n\n[Showing lines 1-50 of 200 (50KB limit). Use offset=51 to continue.]"),
+  ).toEqual({
+    text: "body",
+    notice: "Showing lines 1-50 of 200 (50KB limit). Use offset=51 to continue.",
+  });
+});
+
+test("draws a read call that returned an image as its file note", () => {
+  const row = resolveToolRow({
+    item: toolCall({
+      toolName: "read",
+      status: "success",
+      input: { path: "screenshot.png" },
+      output: { content: [{ type: "text", text: "Read image file [image/png]" }] },
+    }),
+  });
+  expect(row.kind).toBe("read");
+  expect(textOf(row.summary)).toBe("screenshot.png");
+  expect(row.body).toBeDefined();
 });
 
 test("keeps MCP tools generic until their presentation lands", () => {

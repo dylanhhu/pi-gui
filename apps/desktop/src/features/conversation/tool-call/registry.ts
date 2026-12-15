@@ -1,10 +1,11 @@
 import { resolveFileChangeRow } from "./file-change-presentation";
 import { resolveGenericRow } from "./generic-presentation";
+import { resolveReadRow } from "./read-presentation";
 import { resolveShellRow } from "./shell-presentation";
 import type { ResolvedToolRow, ToolCallContext } from "./types";
 
 /** Ordered: the first resolver that claims the call draws it. */
-const RESOLVERS = [resolveFileChangeRow, resolveShellRow] as const;
+const RESOLVERS = [resolveReadRow, resolveFileChangeRow, resolveShellRow] as const;
 
 /**
  * The row for one tool call. Known kinds own their header and body; everything else falls

@@ -93,6 +93,44 @@ test("draws shell, fallback and file-change tool rows from transcript events", a
     await expect(bashOutput).toHaveText("hello");
     await shoot("shell-expanded.png");
 
+    // ── A read call: the file and range, its text, and Pi's truncation notice ──
+    await emit({
+      type: "toolStarted",
+      sessionRef,
+      timestamp,
+      toolName: "read",
+      callId: "read-1",
+      input: { path: "src/app.ts", offset: 10, limit: 20 },
+    });
+    await emit({
+      type: "toolFinished",
+      sessionRef,
+      timestamp,
+      callId: "read-1",
+      success: true,
+      durationMs: 12,
+      output: {
+        content: [
+          {
+            type: "text",
+            text: `const answer = 42;\n\n[Showing lines 10-29 of 200. Use offset=30 to continue.]`,
+          },
+        ],
+      },
+    });
+    const readRow = window.locator('.timeline-tool[data-tool-kind="read"]');
+    await expect(readRow).toHaveCount(1);
+    await expect(readRow.locator(".timeline-tool__label")).toHaveText("src/app.ts:10-29");
+    await expect(readRow.locator(".timeline-tool__meta-inline")).toContainText(
+      "read · done · 12ms",
+    );
+    await readRow.locator(".timeline-tool__header").click();
+    await expect(readRow.locator(".timeline-tool__pre")).toContainText("const answer = 42;");
+    await expect(readRow.locator(".timeline-tool__footer")).toHaveText(
+      "Showing lines 10-29 of 200. Use offset=30 to continue.",
+    );
+    await shoot("read-expanded.png");
+
     // ── A tool with no presentation: arguments, result, and Pi's details ──
     await emit({
       type: "toolStarted",
