@@ -131,6 +131,121 @@ test("draws every tool row kind from transcript events", async () => {
     );
     await shoot("read-expanded.png");
 
+    // ── A grep call: the query, each file's matches, and Pi's match-limit notice ──
+    await emit({
+      type: "toolStarted",
+      sessionRef,
+      timestamp,
+      toolName: "grep",
+      callId: "grep-1",
+      input: { pattern: "finishTool", path: "apps/desktop/src" },
+    });
+    await emit({
+      type: "toolFinished",
+      sessionRef,
+      timestamp,
+      callId: "grep-1",
+      success: true,
+      durationMs: 310,
+      output: {
+        content: [
+          {
+            type: "text",
+            text: [
+              "features/tool.ts:12: export function finishTool() {",
+              "features/tool.ts-13-   return rows;",
+              "features/tool.ts-15- }",
+              "features/other.ts:40: finishTool();",
+              "",
+              "[100 matches limit reached. Use limit=200 for more]",
+            ].join("\n"),
+          },
+        ],
+      },
+    });
+    const grepRow = window.locator('.timeline-tool[data-tool-kind="search"]').first();
+    await expect(grepRow.locator(".timeline-tool__label")).toHaveText(
+      "grep /finishTool/ in apps/desktop/src",
+    );
+    await expect(grepRow.locator(".timeline-tool__meta-inline")).toContainText(
+      "2 matches · done · 310ms",
+    );
+    await grepRow.locator(".timeline-tool__header").click();
+    await expect(grepRow.locator(".timeline-tool__match-path").first()).toHaveText(
+      "features/tool.ts",
+    );
+    await expect(grepRow.locator(".timeline-tool__match-line").first()).toHaveText("12");
+    await expect(grepRow.locator(".timeline-tool__match--context").first()).toContainText(
+      "return rows;",
+    );
+    await expect(grepRow.locator(".timeline-tool__footer")).toHaveText(
+      "100 matches limit reached. Use limit=200 for more",
+    );
+    await shoot("grep-expanded.png");
+
+    // ── A find call: the glob, then one path per line ──
+    await emit({
+      type: "toolStarted",
+      sessionRef,
+      timestamp,
+      toolName: "find",
+      callId: "find-1",
+      input: { pattern: "*.spec.ts", path: "apps/desktop/tests" },
+    });
+    await emit({
+      type: "toolFinished",
+      sessionRef,
+      timestamp,
+      callId: "find-1",
+      success: true,
+      durationMs: 84,
+      output: {
+        content: [{ type: "text", text: "unit/a.spec.ts\ncore/b.spec.ts" }],
+      },
+    });
+    const findRow = window.locator('.timeline-tool[data-tool-kind="search"]').nth(1);
+    await expect(findRow.locator(".timeline-tool__label")).toHaveText(
+      "find *.spec.ts in apps/desktop/tests",
+    );
+    await expect(findRow.locator(".timeline-tool__meta-inline")).toContainText(
+      "2 files · done · 84ms",
+    );
+    await findRow.locator(".timeline-tool__header").click();
+    await expect(findRow.locator(".timeline-tool__entry")).toHaveText([
+      "unit/a.spec.ts",
+      "core/b.spec.ts",
+    ]);
+    await shoot("find-expanded.png");
+
+    // ── An ls call: the directory, then its entries, with folders marked ──
+    await emit({
+      type: "toolStarted",
+      sessionRef,
+      timestamp,
+      toolName: "ls",
+      callId: "ls-1",
+      input: { path: "." },
+    });
+    await emit({
+      type: "toolFinished",
+      sessionRef,
+      timestamp,
+      callId: "ls-1",
+      success: true,
+      durationMs: 5,
+      output: { content: [{ type: "text", text: "src/\npackage.json" }] },
+    });
+    const lsRow = window.locator('.timeline-tool[data-tool-kind="search"]').nth(2);
+    await expect(lsRow.locator(".timeline-tool__label")).toHaveText("ls .");
+    await expect(lsRow.locator(".timeline-tool__meta-inline")).toContainText(
+      "2 entries · done · 5ms",
+    );
+    await lsRow.locator(".timeline-tool__header").click();
+    await expect(lsRow.locator(".timeline-tool__entry--dir")).toHaveText("src/");
+    await expect(lsRow.locator(".timeline-tool__entry").nth(1)).toHaveText("package.json");
+    await lsRow.scrollIntoViewIfNeeded();
+    await shoot("ls-expanded.png");
+
     // ── A tool with no presentation: arguments, result, and Pi's details ──
     await emit({
       type: "toolStarted",

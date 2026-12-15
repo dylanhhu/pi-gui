@@ -5,6 +5,7 @@ import { resolveGenericRow } from "./generic-presentation";
 import { resolveMcpRow } from "./mcp-presentation";
 import { resolveNativeToolRow } from "./native-tools-presentation";
 import { resolveReadRow } from "./read-presentation";
+import { resolveSearchRow } from "./search-presentation";
 import { resolveShellRow } from "./shell-presentation";
 import type { ResolvedToolRow, ToolCallContext } from "./types";
 
@@ -13,6 +14,7 @@ const APP_RESOLVERS = [
   resolveReadRow,
   resolveFileChangeRow,
   resolveShellRow,
+  resolveSearchRow,
   resolveMcpRow,
   resolveCodemodeRow,
   resolveNativeToolRow,

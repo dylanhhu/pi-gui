@@ -10,6 +10,7 @@ import {
   formatToolContent,
   formatToolDuration,
   shellCommand,
+  splitTrailingNotice,
   toolNameStatusMeta,
   toolOutputText,
   toolStatusMeta,
@@ -27,6 +28,11 @@ import {
   splitReadNotice,
 } from "../../src/features/conversation/tool-call/read-presentation";
 import { resolveToolRow } from "../../src/features/conversation/tool-call/registry";
+import {
+  grepLines,
+  searchCall,
+  searchEntries,
+} from "../../src/features/conversation/tool-call/search-presentation";
 
 function toolCall(overrides: Partial<TimelineToolCall> = {}): TimelineToolCall {
   return {
@@ -407,6 +413,132 @@ test("draws an extension's own row from its details payload", () => {
   const emptySectionBody = textOf(emptySection.body?.() ?? null);
   expect(emptySectionBody).not.toContain("Empty");
   expect(emptySectionBody).toContain("Code");
+});
+
+test("draws a search call as its query and what it found", () => {
+  expect(searchCall("grep", { pattern: "finishTool", path: "apps/desktop" }, "grep")).toEqual({
+    tool: "grep",
+    summary: "grep /finishTool/ in apps/desktop",
+    title: "grep /finishTool/ in apps/desktop",
+  });
+  // A glob narrows the search and stays on the invocation line.
+  expect(searchCall("grep", { pattern: "x", glob: "*.ts" }, "grep")?.summary).toBe(
+    "grep /x/ in . (*.ts)",
+  );
+  expect(searchCall("find", { pattern: "*.spec.ts", path: "apps/desktop" }, "find")?.summary).toBe(
+    "find *.spec.ts in apps/desktop",
+  );
+  expect(searchCall("ls", { path: "." }, "ls")?.summary).toBe("ls .");
+  expect(searchCall("ls", { path: "apps/desktop/src/features" }, "ls")?.summary).toBe(
+    "ls desktop/src/features",
+  );
+  // Without the argument that names the call, the label Pi recorded is the row's line.
+  expect(searchCall("grep", {}, "grep")?.summary).toBe("grep");
+  expect(searchCall("bash", {}, "bash")).toBeUndefined();
+
+  // Pi writes matches as `path:line: text` and context as `path-line- text`.
+  const lines = grepLines(
+    "src/a.ts:12: export function finishTool() {\nsrc/a.ts-13-   return;\nsrc/b.ts:4: finishTool();",
+  );
+  expect(lines).toEqual([
+    { path: "src/a.ts", line: 12, text: "export function finishTool() {", context: false },
+    { path: "src/a.ts", line: 13, text: "  return;", context: true },
+    { path: "src/b.ts", line: 4, text: "finishTool();", context: false },
+  ]);
+  expect(searchEntries("(empty directory)")).toEqual([]);
+  expect(searchEntries("src/\npackage.json\n")).toEqual(["src/", "package.json"]);
+  // Only Pi's notice is split off; a result that ends in brackets keeps its text.
+  expect(splitTrailingNotice("body\n\n[Unrelated]", /limit reached/i)).toEqual({
+    text: "body\n\n[Unrelated]",
+  });
+
+  const grep = resolveToolRow({
+    item: toolCall({
+      toolName: "grep",
+      status: "success",
+      durationMs: 42,
+      input: { pattern: "finishTool", path: "apps/desktop" },
+      output: {
+        content: [
+          {
+            type: "text",
+            text: [
+              "src/a.ts:12: export function finishTool() {",
+              "src/a.ts-13-   return;",
+              "src/b.ts:4: finishTool();",
+              "",
+              "[100 matches limit reached. Use limit=200 for more]",
+            ].join("\n"),
+          },
+        ],
+      },
+    }),
+  });
+  expect(grep.kind).toBe("search");
+  expect(textOf(grep.summary)).toBe("grep /finishTool/ in apps/desktop");
+  expect(grep.meta).toBe("2 matches · done · 42ms");
+  const grepBody = textOf(grep.body?.() ?? null);
+  expect(grepBody).toContain("src/a.ts");
+  expect(grepBody).toContain("export function finishTool() {");
+  expect(grepBody).toContain("  return;");
+  expect(grepBody).toContain("src/b.ts");
+  expect(grepBody).toContain("100 matches limit reached. Use limit=200 for more");
+
+  const find = resolveToolRow({
+    item: toolCall({
+      toolName: "find",
+      status: "success",
+      input: { pattern: "*.spec.ts", path: "apps/desktop" },
+      output: {
+        content: [
+          { type: "text", text: "unit/a.spec.ts\ncore/b.spec.ts\n\n[100 results limit reached]" },
+        ],
+      },
+    }),
+  });
+  expect(find.kind).toBe("search");
+  expect(textOf(find.summary)).toBe("find *.spec.ts in apps/desktop");
+  expect(find.meta).toBe("2 files · done");
+  expect(textOf(find.body?.() ?? null)).toContain("unit/a.spec.ts");
+  expect(textOf(find.body?.() ?? null)).toContain("100 results limit reached");
+
+  const ls = resolveToolRow({
+    item: toolCall({
+      toolName: "ls",
+      status: "success",
+      input: { path: "." },
+      output: { content: [{ type: "text", text: "src/\npackage.json" }] },
+    }),
+  });
+  expect(ls.kind).toBe("search");
+  expect(ls.meta).toBe("2 entries · done");
+  expect(textOf(ls.body?.() ?? null)).toContain("package.json");
+
+  // Pi's empty-result sentences are the whole body, and the row counts nothing found.
+  const empty = resolveToolRow({
+    item: toolCall({
+      toolName: "grep",
+      status: "success",
+      input: { pattern: "zzz" },
+      output: { content: [{ type: "text", text: "No matches found" }] },
+    }),
+  });
+  expect(empty.meta).toBe("no matches · done");
+  expect(textOf(empty.body?.() ?? null)).toContain("No matches found");
+
+  // Nothing has arrived yet, so there is nothing to expand.
+  const running = resolveToolRow({
+    item: toolCall({ toolName: "grep", status: "running", input: { pattern: "x" } }),
+  });
+  expect(running.meta).toBe("running");
+  expect(running.body).toBeUndefined();
+
+  // An extension's tool of the same name keeps its own label and generic row.
+  const extensionLs = resolveToolRow({
+    extensionLabel: "My listing",
+    item: toolCall({ toolName: "ls", status: "success" }),
+  });
+  expect(extensionLs.kind).toBe("generic");
 });
 
 test("draws pi-gui's native tools from their structured details", () => {

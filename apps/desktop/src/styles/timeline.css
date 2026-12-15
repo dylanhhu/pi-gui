@@ -700,6 +700,74 @@
   overflow-wrap: anywhere;
 }
 
+/* ---- Search rows -------------------------------------------------------- */
+
+.timeline-tool__match-group + .timeline-tool__match-group {
+  border-top: 1px solid var(--border);
+}
+
+.timeline-tool__match-path {
+  padding: 6px 12px 0;
+  color: var(--muted-soft);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.timeline-tool__matches {
+  display: grid;
+  gap: 1px;
+  margin: 4px 0 8px;
+  padding: 0 12px;
+}
+
+.timeline-tool__match {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+  gap: 10px;
+  align-items: baseline;
+  min-width: 0;
+}
+
+.timeline-tool__match-line {
+  color: var(--muted-soft);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-align: right;
+}
+
+.timeline-tool__match-text {
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.timeline-tool__match--context .timeline-tool__match-text {
+  color: var(--muted-soft);
+}
+
+.timeline-tool__entries {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding: 8px 12px;
+  list-style: none;
+}
+
+.timeline-tool__entry {
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.timeline-tool__entry--dir {
+  color: var(--muted-strong);
+}
+
 /* ---- Code mode rows ----------------------------------------------------- */
 
 .timeline-tool__calls {

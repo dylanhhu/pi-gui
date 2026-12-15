@@ -75,15 +75,16 @@ return {
 ```
 
 `summary` is the collapsed line (300 characters); each section is a title and rows of
-plain-text label/value pairs (8 sections, 32 rows each, 120-character labels,
-300-character values); `code` is one code block with an optional language (20,000
-characters). Pass `sections: []` for a summary-only payload; the type requires the
+plain-text label/value pairs (8 sections, 32 rows each, 60-character titles,
+120-character labels, 300-character values); `code` is one code block with an optional
+language (20,000 characters). Pass `sections: []` for a summary-only payload; the type requires the
 array, the parser does not. Values are text, not Markdown, and a payload with nothing
 to show is ignored.
 
 The app's own presentations win: a payload never replaces the row for `bash`,
-`powershell`, `read`, `write`, `edit`, a code mode call, an MCP server's tool, or
-pi-gui's thread and scheduled-task tools. Anything else without a payload keeps the
+`powershell`, `read`, `grep`, `find`, `ls`, a code mode call, an MCP server's tool, a
+write or edit whose result carries a diff, or pi-gui's thread and scheduled-task
+tools. Anything else without a payload keeps the
 generic Arguments/Result row, and terminal pi ignores the key entirely.
 
 `@pi-gui/extension-ui/transport` provides server and client connections over an

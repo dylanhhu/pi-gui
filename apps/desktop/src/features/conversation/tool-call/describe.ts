@@ -160,6 +160,23 @@ export function countDiffStats(diff: string): { readonly added: number; readonly
 }
 
 /**
+ * The bracketed notice Pi appends to a result's text: a blank line, then `[...]`, at the end.
+ * Only a block whose text matches `pattern` is split off, so a result that happens to end in
+ * brackets keeps its own text. `pattern` must not be a global regular expression.
+ */
+export function splitTrailingNotice(
+  text: string,
+  pattern: RegExp,
+): { readonly text: string; readonly notice?: string } {
+  const match = text.match(/\n\n\[([^\n]*)\]$/);
+  const notice = match?.[1];
+  if (!notice || !pattern.test(notice)) {
+    return { text };
+  }
+  return { text: text.slice(0, match.index).trimEnd(), notice };
+}
+
+/**
  * A section with no rows and no text is dropped: a title alone tells a reader nothing. Both
  * the app's own rows and an extension's payload go through this, so they behave alike.
  */

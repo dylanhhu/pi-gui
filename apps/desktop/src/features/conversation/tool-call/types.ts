@@ -5,6 +5,7 @@ import type { TimelineToolCall } from "../../../../contracts/timeline-types";
 export type ToolKind =
   | "shell"
   | "read"
+  | "search"
   | "file-change"
   | "mcp"
   | "codemode"
