@@ -51,6 +51,41 @@ to the initiating connection. The host supplies theme colors and an `AbortSignal
 that reports connection loss; the frontend should stop using old service handles
 when that signal aborts.
 
+## Tool rows
+
+The desktop draws a tool call from the model's arguments and pi's saved result. To
+replace that generic row, write a description under `TOOL_ROW_DETAILS_KEY` in the
+result's `details`. The app validates it and renders it with its own components, so a
+payload chooses the wording, never the markup, styles or actions.
+
+```ts
+import { TOOL_ROW_DETAILS_KEY, type ToolRowPayload } from "@pi-gui/extension-ui";
+
+// Inside pi.registerTool({ ... }). Its `details` is terminal pi's data; the key is
+// one entry in it, so the tool keeps whatever else it stores there.
+const row: ToolRowPayload = {
+  summary: "every 30m · check the build",
+  sections: [{ title: "Scheduled", rows: [{ label: "c1", value: "every 30m · 0/3 runs" }] }],
+};
+
+return {
+  content: [{ type: "text", text: "Check-in c1 scheduled." }],
+  details: { action: "add", [TOOL_ROW_DETAILS_KEY]: row },
+};
+```
+
+`summary` is the collapsed line (300 characters); each section is a title and rows of
+plain-text label/value pairs (8 sections, 32 rows each, 120-character labels,
+300-character values); `code` is one code block with an optional language (20,000
+characters). Pass `sections: []` for a summary-only payload; the type requires the
+array, the parser does not. Values are text, not Markdown, and a payload with nothing
+to show is ignored.
+
+The app's own presentations win: a payload never replaces the row for `bash`,
+`powershell`, `read`, `write`, `edit`, a code mode call, an MCP server's tool, or
+pi-gui's thread and scheduled-task tools. Anything else without a payload keeps the
+generic Arguments/Result row, and terminal pi ignores the key entirely.
+
 `@pi-gui/extension-ui/transport` provides server and client connections over an
 ordered JSON message channel. Each connection owns a Chord endpoint; Chord owns
 service dispatch and replicated state. The adapter validates complete messages,
