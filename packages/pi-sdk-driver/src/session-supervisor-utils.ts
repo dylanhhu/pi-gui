@@ -706,6 +706,37 @@ export function persistedToolOutput(result: unknown): Record<string, unknown> {
   };
 }
 
+/**
+ * Text of one partial result. Shell tools publish `{ content: [{ type: "text", text }] }`
+ * every throttled tick, so a running row can show the output it has so far.
+ */
+export function partialToolText(result: unknown): string | undefined {
+  if (typeof result === "string") {
+    return result || undefined;
+  }
+  if (typeof result !== "object" || result === null) {
+    return undefined;
+  }
+  const { content } = result as Record<string, unknown>;
+  if (!Array.isArray(content)) {
+    return undefined;
+  }
+  const text = content
+    .flatMap((part) =>
+      isRecord(part) && part.type === "text" && typeof part.text === "string" ? [part.text] : [],
+    )
+    .join("\n");
+  return text || undefined;
+}
+
+/** A finite, non-negative wall time rounded to whole milliseconds. */
+function toolDurationMs(message: Record<string, unknown>): number | undefined {
+  const value = message.durationMs;
+  return typeof value === "number" && Number.isFinite(value) && value >= 0
+    ? Math.round(value)
+    : undefined;
+}
+
 function applyToolResult(
   transcript: SessionTranscriptItem[],
   toolIndexByCallId: Map<string, number>,
@@ -719,10 +750,16 @@ function applyToolResult(
 
   const status = message.isError === true ? ("error" as const) : ("success" as const);
   const output = persistedToolOutput(message);
+  const durationMs = toolDurationMs(message);
   const index = toolIndexByCallId.get(callId);
   const existing = index !== undefined ? transcript[index] : undefined;
   if (index !== undefined && existing?.kind === "tool") {
-    transcript[index] = { ...existing, status, output };
+    transcript[index] = {
+      ...existing,
+      status,
+      output,
+      ...(durationMs !== undefined ? { durationMs } : {}),
+    };
     return;
   }
 
@@ -733,6 +770,7 @@ function applyToolResult(
     toolName: typeof message.toolName === "string" ? message.toolName : "tool",
     status,
     output,
+    ...(durationMs !== undefined ? { durationMs } : {}),
     createdAt,
   });
 }

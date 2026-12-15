@@ -70,6 +70,8 @@ export interface SessionTranscriptToolCall {
   readonly status: "success" | "error";
   readonly input?: unknown;
   readonly output?: unknown;
+  /** Wall time Pi saved with the result; absent for interrupted calls and older sessions. */
+  readonly durationMs?: number;
   readonly createdAt: string;
 }
 

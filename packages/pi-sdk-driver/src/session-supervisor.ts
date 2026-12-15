@@ -102,6 +102,7 @@ import {
   messageText,
   nowIso,
   persistedToolOutput,
+  partialToolText,
   previewFromSessionInfo,
   shouldPersistSnapshotForAgentEvent,
   shouldTailFromDisk,
@@ -2896,18 +2897,20 @@ export class SessionSupervisor {
           },
           record,
         );
-      case "tool_execution_update":
+      case "tool_execution_update": {
+        const partialText = partialToolText(event.partialResult);
         return toDriverEvents(
           {
             type: "toolUpdated" as const,
             sessionRef: record.ref,
             timestamp,
             callId: event.toolCallId,
-            ...(typeof event.partialResult === "string" ? { text: event.partialResult } : {}),
+            ...(partialText !== undefined ? { text: partialText } : {}),
             ...(typeof event.partialResult === "number" ? { progress: event.partialResult } : {}),
           },
           record,
         );
+      }
       case "tool_execution_end":
         return toDriverEvents(
           {
@@ -2919,6 +2922,9 @@ export class SessionSupervisor {
             // Match the saved tool result. Pi 0.99 results can also carry structuredContent
             // (up to 1 MiB of bash output) that Pi never saves.
             output: persistedToolOutput(event.result),
+            ...(typeof event.durationMs === "number" && Number.isFinite(event.durationMs)
+              ? { durationMs: Math.max(0, Math.round(event.durationMs)) }
+              : {}),
           },
           record,
         );

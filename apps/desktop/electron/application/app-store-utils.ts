@@ -607,7 +607,7 @@ export function makeToolItem(
   label: string,
   options: Pick<
     Extract<TranscriptMessage, { kind: "tool" }>,
-    "detail" | "metadata" | "input" | "output"
+    "detail" | "metadata" | "input" | "output" | "durationMs" | "streamingText"
   > = {},
 ): TranscriptMessage {
   return {

@@ -69,6 +69,7 @@ export function timelineFromDriverTranscript(
           ...(detail !== undefined ? { detail } : {}),
           ...(item.input !== undefined ? { input: item.input } : {}),
           ...(item.output !== undefined ? { output: item.output } : {}),
+          ...(item.durationMs !== undefined ? { durationMs: item.durationMs } : {}),
         },
       ),
       createdAt: item.createdAt,
@@ -368,40 +369,32 @@ export function applyTimelineEvent(
         metrics.fileCount += 1;
       }
       state.runMetricsBySession.set(key, metrics);
-      upsertToolRow(
-        transcript,
-        event.callId,
-        event.toolName,
-        "running",
-        extensionLabel === undefined
-          ? toolLabel(event.toolName, event.input)
-          : extensionToolRowLabel(extensionLabel, event.input),
-        undefined,
-        event.input,
-      );
+      upsertToolRow(transcript, event.callId, {
+        toolName: event.toolName,
+        status: "running",
+        label:
+          extensionLabel === undefined
+            ? toolLabel(event.toolName, event.input)
+            : extensionToolRowLabel(extensionLabel, event.input),
+        input: event.input,
+      });
       break;
     }
     case "toolUpdated":
-      upsertToolRow(
-        transcript,
-        event.callId,
-        undefined,
-        "running",
-        undefined,
-        event.text ?? progressLabel(event.progress),
-      );
+      upsertToolRow(transcript, event.callId, {
+        status: "running",
+        ...(event.text !== undefined ? { streamingText: toolStreamingTail(event.text) } : {}),
+        ...(event.progress !== undefined ? { detail: progressLabel(event.progress) } : {}),
+      });
       break;
     case "toolFinished":
-      upsertToolRow(
-        transcript,
-        event.callId,
-        undefined,
-        event.success ? "success" : "error",
-        undefined,
-        detailFromOutput(event.output),
-        undefined,
-        event.output,
-      );
+      upsertToolRow(transcript, event.callId, {
+        status: event.success ? "success" : "error",
+        detail: detailFromOutput(event.output),
+        output: event.output,
+        ...(event.durationMs !== undefined ? { durationMs: event.durationMs } : {}),
+        clearStreamingText: true,
+      });
       break;
     case "runCompleted": {
       const metrics = currentMetrics;
@@ -520,26 +513,37 @@ function upsertPin(transcript: TranscriptMessage[], pin: SessionTranscriptPin): 
 function upsertToolRow(
   transcript: TranscriptMessage[],
   callId: string,
-  toolName?: string,
-  status?: "running" | "success" | "error",
-  label?: string,
-  detail?: string,
-  input?: unknown,
-  output?: unknown,
+  patch: {
+    readonly toolName?: string;
+    readonly status?: "running" | "success" | "error";
+    readonly label?: string;
+    readonly detail?: string;
+    readonly input?: unknown;
+    readonly output?: unknown;
+    readonly durationMs?: number;
+    /** The newest tail of a running call's output. */
+    readonly streamingText?: string;
+    /** The result has arrived, so its `output` replaces any streamed tail. */
+    readonly clearStreamingText?: boolean;
+  },
 ) {
   const index = transcript.findIndex((item) => item.kind === "tool" && item.callId === callId);
   const existing = index >= 0 ? transcript[index] : undefined;
   const existingTool = existing?.kind === "tool" ? existing : undefined;
   const next = makeToolItem(
     callId,
-    toolName ?? existingTool?.toolName ?? "tool",
-    status ?? existingTool?.status ?? "running",
-    label ?? existingTool?.label ?? "Working",
+    patch.toolName ?? existingTool?.toolName ?? "tool",
+    patch.status ?? existingTool?.status ?? "running",
+    patch.label ?? existingTool?.label ?? "Working",
     {
-      detail: detail ?? existingTool?.detail,
+      detail: patch.detail ?? existingTool?.detail,
       metadata: existingTool?.metadata,
-      input: input ?? existingTool?.input,
-      output: output ?? existingTool?.output,
+      input: patch.input ?? existingTool?.input,
+      output: patch.output ?? existingTool?.output,
+      durationMs: patch.durationMs ?? existingTool?.durationMs,
+      streamingText: patch.clearStreamingText
+        ? undefined
+        : (patch.streamingText ?? existingTool?.streamingText),
     },
   );
 
@@ -607,6 +611,21 @@ function toolLabel(toolName: string, input: unknown): string {
     return detail ? `Explored ${detail}` : `Explored files with ${toolName}`;
   }
   return detail ? `Ran ${toolName}: ${detail}` : `Ran ${toolName}`;
+}
+
+/**
+ * How much of a running call's output the transcript keeps. Shell tools republish their whole
+ * accumulated output on every tick, so keeping only the tail bounds the state and the IPC
+ * payload; the finished result replaces it with Pi's truncated text anyway.
+ */
+export const STREAMING_TOOL_TEXT_MAX_CHARS = 8_000;
+
+/** The end of `text`, marked as truncated, for a running call's row. */
+export function toolStreamingTail(text: string): string {
+  if (text.length <= STREAMING_TOOL_TEXT_MAX_CHARS) {
+    return text;
+  }
+  return `…\n${text.slice(-STREAMING_TOOL_TEXT_MAX_CHARS)}`;
 }
 
 function progressLabel(progress: number | undefined): string | undefined {

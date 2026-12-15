@@ -10,15 +10,12 @@ import { DEFAULT_THINKING_PREFERENCES } from "../../../contracts/desktop-state";
 import type {
   DisplayTimelineItem,
   TimelineActivity,
-  TimelineToolCall,
   TimelineSummary,
   TimelineTurnMarker,
   TimelineWorkingIndicator,
 } from "../../../contracts/timeline-types";
 import type { ScheduledTaskOrigin } from "../../../contracts/scheduled-tasks";
 import { parseCrossProjectMessage } from "../../../contracts/thread-message";
-import { extensionToolRowLabel } from "../../../contracts/tool-labels";
-import { useExtensionToolLabel } from "../extensions/extension-tool-labels";
 import { useCollapsedThinkingBody } from "./hooks/use-collapsed-thinking-body";
 import { useRunningLabel } from "./hooks/use-running-label";
 import { useThinkingHeader } from "./hooks/use-thinking-header";
@@ -32,22 +29,17 @@ import { SentAnnotations } from "./annotations/sent-annotations";
 import { ExtensionCardItem, type RunExtensionAction } from "./extension-card";
 import { ImageAttachmentThumb } from "./image-attachment-thumb";
 import { MessageMarkdown } from "./message-markdown";
-import { stringifyToolValue, toolOutputImages } from "./tool-output-images";
+import { ToolCallItem } from "./tool-call/tool-call-item";
 import { TurnChangesCard, type OpenTurnChange } from "./turn-changes-card";
 import type { WorkspaceFileLine } from "./workspace-file-line";
-import { InlineDiff, extractDiffFromOutput } from "../../ui/diff-inline";
 import {
   CheckIcon,
   ChevronRightIcon,
   CopyIcon,
-  DiffIcon,
   FileIcon,
   ForkIcon,
   ReasoningIcon,
-  SparkIcon,
-  TerminalIcon,
 } from "../../ui/icons";
-import { extensionToLanguage } from "../../ui/syntax-highlight";
 
 export function TimelineItem({
   item,
@@ -119,7 +111,7 @@ export function TimelineItem({
       return <TimelineActivityItem item={item} />;
     case "tool":
       return (
-        <TimelineToolCallItem
+        <ToolCallItem
           item={item}
           expanded={expandedToolCallIds?.has(item.callId) ?? false}
           onToggle={onToggleToolCall}
@@ -344,227 +336,6 @@ function TimelineActivityItem({ item }: { readonly item: TimelineActivity }) {
       {item.metadata ? <span className="timeline-activity__meta">{item.metadata}</span> : null}
     </div>
   );
-}
-
-function TimelineToolCallItem({
-  item,
-  expanded,
-  onToggle,
-  onViewFileInDiff,
-}: {
-  readonly item: TimelineToolCall;
-  readonly expanded: boolean;
-  readonly onToggle?: (callId: string) => void;
-  readonly onViewFileInDiff?: (path: string) => void;
-}) {
-  const hasContent = item.input !== undefined || item.output !== undefined;
-  // An extension's tool shows the label it registered instead of a guess from its name.
-  const extensionLabel = useExtensionToolLabel(item.toolName);
-  const writeTool = isWriteTool(item.toolName);
-  const diffText = writeTool ? extractDiffFromOutput(item.output) : undefined;
-  const diffStats = diffText ? countDiffStats(diffText) : undefined;
-  const compactLabel =
-    extensionLabel === undefined
-      ? buildCompactLabel(item, diffStats)
-      : extensionToolRowLabel(extensionLabel, item.input);
-  const filePath = writeTool ? extractFilename(item.input) || undefined : undefined;
-  const diffLanguage = diffText && filePath ? extensionToLanguage(filePath) : undefined;
-  const inlineDetail = item.status === "error" ? item.detail : undefined;
-  const images = toolOutputImages(item.output);
-
-  const handleCopy = () => {
-    const text = diffText ?? formatToolContent(item.input, item.output);
-    void navigator.clipboard.writeText(text).catch((error: unknown) => {
-      console.error("[renderer] navigator.clipboard.writeText failed", error);
-    });
-  };
-
-  return (
-    <article className={`timeline-tool timeline-tool--${item.status}`}>
-      <div className="timeline-tool__header-row">
-        <span className="timeline-tool__glyph" aria-hidden="true">
-          {extensionLabel === undefined || diffText ? toolGlyph(item.toolName) : <SparkIcon />}
-        </span>
-        <button
-          className="timeline-tool__header"
-          type="button"
-          aria-expanded={expanded}
-          disabled={!hasContent}
-          onClick={() => onToggle?.(item.callId)}
-        >
-          {hasContent ? (
-            <span
-              className={`timeline-tool__chevron ${expanded ? "timeline-tool__chevron--expanded" : ""}`}
-            >
-              <ChevronRightIcon />
-            </span>
-          ) : null}
-          <span className="timeline-tool__label">{compactLabel}</span>
-          {inlineDetail ? <span className="timeline-tool__detail">{inlineDetail}</span> : null}
-          {diffStats ? (
-            <span className="timeline-tool__diff-stats">
-              <span className="timeline-tool__stat-add">+{diffStats.added}</span>{" "}
-              <span className="timeline-tool__stat-del">-{diffStats.removed}</span>
-            </span>
-          ) : null}
-          <span className="timeline-tool__meta-inline">
-            <span className="timeline-tool__status-pip" aria-hidden="true" />
-            {`${item.toolName} \u00b7 ${statusLabel(item.status)}`}
-          </span>
-        </button>
-        {filePath && onViewFileInDiff ? (
-          <button
-            aria-label={`View ${filePath} in changes`}
-            className="icon-button timeline-tool__view-in-diff"
-            data-testid="timeline-tool-view-in-diff"
-            type="button"
-            onClick={(event) => {
-              event.stopPropagation();
-              onViewFileInDiff(filePath);
-            }}
-          >
-            <DiffIcon />
-          </button>
-        ) : null}
-      </div>
-      {images.length > 0 ? (
-        // Shown while collapsed too: an image a tool made is a result in itself.
-        <div className="timeline-tool__images" data-testid="timeline-tool-images">
-          {images.map((image, index) => (
-            <ImageAttachmentThumb
-              className="timeline-tool__image"
-              key={`${item.callId}:${index}`}
-              name={`${item.toolName} image ${index + 1}`}
-              src={image.src}
-            />
-          ))}
-        </div>
-      ) : null}
-      {expanded && hasContent ? (
-        <div className="timeline-tool__body">
-          {diffText ? (
-            <>
-              <div className="timeline-tool__diff-header">
-                <span className="timeline-tool__diff-filename">
-                  {extractFilename(item.input)}
-                  {diffStats ? (
-                    <span className="timeline-tool__diff-stats">
-                      {" "}
-                      <span className="timeline-tool__stat-add">+{diffStats.added}</span>{" "}
-                      <span className="timeline-tool__stat-del">-{diffStats.removed}</span>
-                    </span>
-                  ) : null}
-                </span>
-                <button
-                  className="icon-button timeline-tool__copy"
-                  type="button"
-                  onClick={handleCopy}
-                  aria-label="Copy"
-                >
-                  <CopyIcon />
-                </button>
-              </div>
-              <InlineDiff diff={diffText} language={diffLanguage} />
-            </>
-          ) : (
-            <>
-              <div className="timeline-tool__body-actions">
-                <button
-                  className="icon-button timeline-tool__copy"
-                  type="button"
-                  onClick={handleCopy}
-                  aria-label="Copy"
-                >
-                  <CopyIcon />
-                </button>
-              </div>
-              <pre className="timeline-tool__pre">{formatToolContent(item.input, item.output)}</pre>
-            </>
-          )}
-        </div>
-      ) : null}
-    </article>
-  );
-}
-
-function isWriteTool(toolName: string): boolean {
-  return /write|edit|patch|apply/i.test(toolName);
-}
-
-function toolGlyph(toolName: string) {
-  if (isWriteTool(toolName)) {
-    return <DiffIcon />;
-  }
-  if (/bash|shell|exec|terminal|command|run/i.test(toolName)) {
-    return <TerminalIcon />;
-  }
-  if (/read|view|cat|open|file|glob|grep|search|ls/i.test(toolName)) {
-    return <FileIcon />;
-  }
-  return <SparkIcon />;
-}
-
-function buildCompactLabel(
-  item: TimelineToolCall,
-  diffStats: { added: number; removed: number } | undefined,
-): string {
-  if (isWriteTool(item.toolName)) {
-    const filename = extractFilename(item.input);
-    if (filename) {
-      return `Edited ${shortenPath(filename)}`;
-    }
-  }
-  return item.label;
-}
-
-function extractFilename(input: unknown): string {
-  if (typeof input === "object" && input !== null) {
-    const record = input as Record<string, unknown>;
-    const path = record.file_path ?? record.filePath ?? record.path ?? record.filename;
-    if (typeof path === "string") {
-      return path;
-    }
-  }
-  return "";
-}
-
-function shortenPath(filePath: string): string {
-  // Show last 2-3 path segments for readability
-  const parts = filePath.split("/");
-  if (parts.length <= 3) {
-    return filePath;
-  }
-  return parts.slice(-3).join("/");
-}
-
-function countDiffStats(diff: string): { added: number; removed: number } {
-  let added = 0;
-  let removed = 0;
-  for (const line of diff.split("\n")) {
-    if (line.startsWith("+") && !line.startsWith("+++")) {
-      added += 1;
-    } else if (line.startsWith("-") && !line.startsWith("---")) {
-      removed += 1;
-    }
-  }
-  return { added, removed };
-}
-
-function formatToolContent(input: unknown, output: unknown): string {
-  const parts: string[] = [];
-  if (input !== undefined) {
-    parts.push(typeof input === "string" ? input : stringifyToolValue(input));
-  }
-  if (output !== undefined) {
-    parts.push(typeof output === "string" ? output : stringifyToolValue(output));
-  }
-  return parts.join("\n\n");
-}
-
-function statusLabel(status: "running" | "success" | "error") {
-  if (status === "running") return "running";
-  if (status === "success") return "done";
-  return "failed";
 }
 
 function TimelineTurnMarkerItem({ item }: { readonly item: TimelineTurnMarker }) {

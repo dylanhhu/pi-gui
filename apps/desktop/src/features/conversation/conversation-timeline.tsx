@@ -451,7 +451,9 @@ function isSameDisplayItem(a: DisplayTimelineItem, b: DisplayTimelineItem): bool
       a.toolName === b.toolName &&
       a.label === b.label &&
       a.detail === b.detail &&
-      a.metadata === b.metadata
+      a.metadata === b.metadata &&
+      a.durationMs === b.durationMs &&
+      a.streamingText === b.streamingText
     );
   }
   if (a.kind === "activity" && b.kind === "activity") {

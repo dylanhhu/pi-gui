@@ -1,0 +1,21 @@
+import { resolveFileChangeRow } from "./file-change-presentation";
+import { resolveGenericRow } from "./generic-presentation";
+import { resolveShellRow } from "./shell-presentation";
+import type { ResolvedToolRow, ToolCallContext } from "./types";
+
+/** Ordered: the first resolver that claims the call draws it. */
+const RESOLVERS = [resolveFileChangeRow, resolveShellRow] as const;
+
+/**
+ * The row for one tool call. Known kinds own their header and body; everything else falls
+ * back to the generic row, so a new tool is presentable before it gets a module of its own.
+ */
+export function resolveToolRow(context: ToolCallContext): ResolvedToolRow {
+  for (const resolve of RESOLVERS) {
+    const row = resolve(context);
+    if (row !== undefined) {
+      return row;
+    }
+  }
+  return resolveGenericRow(context);
+}

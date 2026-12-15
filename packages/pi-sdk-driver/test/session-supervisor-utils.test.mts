@@ -7,6 +7,7 @@ import {
   sessionRunOutcome,
   messageText,
   messageThinkingParts,
+  partialToolText,
   persistedToolOutput,
   shouldPersistSnapshotForAgentEvent,
   transcriptFromMessages,
@@ -178,6 +179,50 @@ await test("persistedToolOutput keeps only the content and details Pi saves", ()
   );
   assert.deepEqual(persistedToolOutput({ content }), { content });
   assert.deepEqual(persistedToolOutput(undefined), {});
+});
+
+await test("partialToolText reads the output a running shell tool has streamed so far", () => {
+  assert.equal(
+    partialToolText({
+      content: [
+        { type: "text", text: "first" },
+        { type: "text", text: "second" },
+      ],
+    }),
+    "first\nsecond",
+  );
+  assert.equal(partialToolText("raw"), "raw");
+  assert.equal(partialToolText(""), undefined);
+  assert.equal(partialToolText({ content: [] }), undefined);
+  assert.equal(partialToolText({ details: { calls: [] } }), undefined);
+  assert.equal(partialToolText(0.5), undefined);
+});
+
+await test("a saved tool result keeps the wall time Pi measured", () => {
+  const transcript = transcriptFromMessages([
+    {
+      role: "assistant",
+      content: [{ type: "toolCall", id: "call-1", name: "bash", arguments: { command: "pwd" } }],
+      stopReason: "toolUse",
+      timestamp: 1_000,
+    },
+    {
+      role: "toolResult",
+      toolCallId: "call-1",
+      toolName: "bash",
+      content: [{ type: "text", text: "/tmp" }],
+      isError: false,
+      durationMs: 13.4,
+      timestamp: 2_000,
+    },
+  ]);
+
+  const tool = transcript.find((item) => item.kind === "tool");
+  assert.equal(tool?.kind, "tool");
+  if (tool?.kind !== "tool") return;
+  assert.equal(tool.status, "success");
+  assert.equal(tool.durationMs, 13);
+  assert.deepEqual(tool.output, { content: [{ type: "text", text: "/tmp" }] });
 });
 
 await test("transcriptFromMessages shows displayed custom messages the way terminal pi does", () => {

@@ -35,6 +35,13 @@ export interface TimelineToolCall {
   readonly createdAt: string;
   readonly input?: unknown;
   readonly output?: unknown;
+  /** Wall time Pi measured for the call; absent while it runs and when it never ran. */
+  readonly durationMs?: number;
+  /**
+   * The tail of a running call's output, replaced on every update and cleared when the call
+   * finishes, when `output` holds the whole result.
+   */
+  readonly streamingText?: string;
 }
 
 export interface TimelineSummary {

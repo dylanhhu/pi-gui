@@ -39,6 +39,12 @@ test("renders a real tool call item that expands and collapses from the transcri
 
     const toolItem = window.locator(".timeline-tool").first();
     const toolHeader = toolItem.locator(".timeline-tool__header");
+    // A shell call is drawn as its command, and the wall time Pi measured once it finishes.
+    await expect(toolItem).toHaveAttribute("data-tool-kind", "shell");
+    await expect(toolItem.locator(".timeline-tool__label")).toContainText("pwd");
+    await expect(toolItem.locator(".timeline-tool__meta-inline")).toContainText("done · ", {
+      timeout: 120_000,
+    });
     await expect(toolHeader).toHaveAttribute("aria-expanded", "false");
 
     await toolHeader.click();

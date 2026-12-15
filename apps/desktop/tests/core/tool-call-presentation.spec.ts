@@ -1,0 +1,161 @@
+import { expect, test, type Page } from "@playwright/test";
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
+import type { SessionDriverEvent, SessionRef } from "@pi-gui/session-driver";
+import {
+  createNamedThread,
+  emitTestSessionEvent,
+  getDesktopState,
+  launchDesktop,
+  makeUserDataDir,
+  makeWorkspace,
+} from "../helpers/electron-app";
+
+async function selectedSessionRef(window: Page): Promise<SessionRef> {
+  const state = await getDesktopState(window);
+  if (!state.selectedWorkspaceId || !state.selectedSessionId) {
+    throw new Error("Expected a selected session");
+  }
+  return { workspaceId: state.selectedWorkspaceId, sessionId: state.selectedSessionId };
+}
+
+/**
+ * Deterministic rows for every presentation kind, driven through the same transcript events
+ * a real run produces. A shell row streams its tail while running, then shows Pi's measured
+ * wall time; the fallback splits arguments from the result; a write with a diff stays a diff.
+ */
+test("draws shell, fallback and file-change tool rows from transcript events", async () => {
+  test.setTimeout(90_000);
+  const proofDir = process.env.PI_APP_TOOL_ROW_PROOF_DIR?.trim();
+  if (proofDir) {
+    await mkdir(proofDir, { recursive: true });
+  }
+  const userDataDir = await makeUserDataDir();
+  const workspacePath = await makeWorkspace("tool-call-presentation");
+  const harness = await launchDesktop(userDataDir, {
+    initialWorkspaces: [workspacePath],
+    testMode: "background",
+  });
+
+  try {
+    const window = await harness.firstWindow();
+    await createNamedThread(window, "Tool call presentation");
+    const sessionRef = await selectedSessionRef(window);
+    const timestamp = new Date().toISOString();
+
+    const emit = (event: SessionDriverEvent) => emitTestSessionEvent(harness, event);
+    const shoot = async (name: string) => {
+      if (proofDir) {
+        await window.screenshot({ path: join(proofDir, name) });
+      }
+    };
+
+    // ── A shell call: command line while running, streamed tail, then the result ──
+    await emit({
+      type: "toolStarted",
+      sessionRef,
+      timestamp,
+      toolName: "bash",
+      callId: "bash-1",
+      input: { command: "printf hello", timeout: 60 },
+    });
+    const bashRow = window.locator('.timeline-tool[data-tool-kind="shell"]');
+    await expect(bashRow).toHaveCount(1);
+    await expect(bashRow.locator(".timeline-tool__label")).toHaveText("printf hello");
+    await expect(bashRow.locator(".timeline-tool__meta-inline")).toContainText("running");
+
+    await emit({
+      type: "toolUpdated",
+      sessionRef,
+      timestamp,
+      callId: "bash-1",
+      text: "partial line\n",
+    });
+    const bashHeader = bashRow.locator(".timeline-tool__header");
+    await bashHeader.click();
+    const bashOutput = bashRow.locator(".timeline-tool__pre");
+    await expect(bashOutput).toHaveAttribute("data-streaming", "true");
+    await expect(bashOutput).toContainText("partial line");
+    // The timeout is a fact about the call, shown with the full command.
+    await expect(bashRow.locator(".timeline-tool__timeout")).toHaveText("timeout 60s");
+
+    await emit({
+      type: "toolFinished",
+      sessionRef,
+      timestamp,
+      callId: "bash-1",
+      success: true,
+      durationMs: 1_234,
+      output: { content: [{ type: "text", text: "hello\n" }] },
+    });
+    await expect(bashRow.locator(".timeline-tool__meta-inline")).toContainText("done · 1.2s");
+    await expect(bashOutput).toHaveAttribute("data-streaming", "false");
+    await expect(bashOutput).toHaveText("hello");
+    await shoot("shell-expanded.png");
+
+    // ── A tool with no presentation: arguments, result, and Pi's details ──
+    await emit({
+      type: "toolStarted",
+      sessionRef,
+      timestamp,
+      toolName: "invent_tool",
+      callId: "generic-1",
+      input: { alpha: 1 },
+    });
+    await emit({
+      type: "toolFinished",
+      sessionRef,
+      timestamp,
+      callId: "generic-1",
+      success: true,
+      durationMs: 840,
+      output: {
+        content: [{ type: "text", text: "generic result" }],
+        details: { count: 2 },
+      },
+    });
+    const genericRow = window.locator('.timeline-tool[data-tool-kind="generic"]');
+    await expect(genericRow).toHaveCount(1);
+    await expect(genericRow.locator(".timeline-tool__meta-inline")).toContainText(
+      "invent_tool · done · 840ms",
+    );
+    await genericRow.locator(".timeline-tool__header").click();
+    await expect(genericRow.locator(".timeline-tool__section-title").first()).toHaveText(
+      "Arguments",
+    );
+    await expect(genericRow.locator(".timeline-tool__pre").first()).toContainText('"alpha": 1');
+    await expect(genericRow.locator(".timeline-tool__pre").nth(1)).toHaveText("generic result");
+    await expect(genericRow.locator(".timeline-tool__details summary")).toHaveText("Details");
+    await expect(genericRow.locator(".timeline-tool__pre").nth(2)).toContainText('"count": 2');
+    await shoot("fallback-expanded.png");
+
+    // ── A write with a diff keeps the diff row and its line counts ──
+    const diff = "--- a/notes.md\n+++ b/notes.md\n@@ -1 +1,2 @@\n one\n+two\n";
+    await emit({
+      type: "toolStarted",
+      sessionRef,
+      timestamp,
+      toolName: "edit",
+      callId: "edit-1",
+      input: { path: "docs/notes.md" },
+    });
+    await emit({
+      type: "toolFinished",
+      sessionRef,
+      timestamp,
+      callId: "edit-1",
+      success: true,
+      output: { content: [{ type: "text", text: "Updated notes" }], details: { diff } },
+    });
+    const editRow = window.locator('.timeline-tool[data-tool-kind="file-change"]');
+    await expect(editRow).toHaveCount(1);
+    await expect(editRow.locator(".timeline-tool__label")).toContainText("Edited docs/notes.md");
+    await expect(editRow.locator(".timeline-tool__label")).toContainText("+1");
+    await editRow.locator(".timeline-tool__header").click();
+    await expect(editRow.locator(".diff-inline")).toBeVisible();
+    await expect(editRow.locator(".timeline-tool__diff-filename")).toContainText("docs/notes.md");
+    await shoot("file-change-expanded.png");
+  } finally {
+    await harness.close();
+  }
+});

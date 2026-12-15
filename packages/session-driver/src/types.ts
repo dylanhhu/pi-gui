@@ -267,6 +267,8 @@ export interface ToolFinishedEvent extends SessionEventBase {
   readonly callId: string;
   readonly success: boolean;
   readonly output?: unknown;
+  /** Wall time Pi measured for the call; absent when the tool did not run. */
+  readonly durationMs?: number;
 }
 
 export interface RunCompletedEvent extends SessionEventBase {
