@@ -158,3 +158,15 @@ export function countDiffStats(diff: string): { readonly added: number; readonly
   }
   return { added, removed };
 }
+
+/**
+ * A section with no rows and no text is dropped: a title alone tells a reader nothing. Both
+ * the app's own rows and an extension's payload go through this, so they behave alike.
+ */
+export function sectionsWithContent<
+  T extends { readonly rows?: readonly unknown[]; readonly text?: string },
+>(sections: readonly T[]): readonly T[] {
+  return sections.filter(
+    (section) => (section.rows?.length ?? 0) > 0 || section.text !== undefined,
+  );
+}

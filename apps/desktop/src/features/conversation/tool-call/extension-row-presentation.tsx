@@ -7,7 +7,7 @@ import { extensionToolRowLabel } from "../../../../contracts/tool-labels";
 import { CopyIcon, SparkIcon } from "../../../ui/icons";
 import { HighlightedCodeBlock } from "../../../ui/highlighted-code-block";
 import { copyToolText } from "./clipboard";
-import { toolNameStatusMeta } from "./describe";
+import { sectionsWithContent, toolNameStatusMeta } from "./describe";
 import type { ResolvedToolRow, ToolCallContext } from "./types";
 
 /**
@@ -42,13 +42,13 @@ export function resolveExtensionRow(context: ToolCallContext): ResolvedToolRow |
 }
 
 function hasBody(payload: ToolRowPayload): boolean {
-  return payload.code !== undefined || payload.sections.some((section) => section.rows.length > 0);
+  return payload.code !== undefined || sectionsWithContent(payload.sections).length > 0;
 }
 
 function renderPayload(payload: ToolRowPayload) {
   return (
     <>
-      {payload.sections.map((section, index) => (
+      {sectionsWithContent(payload.sections).map((section, index) => (
         <section className="timeline-tool__section" key={`${section.title ?? "section"}:${index}`}>
           {section.title ? (
             <div className="timeline-tool__section-title">{section.title}</div>

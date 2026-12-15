@@ -1,6 +1,6 @@
 import { truncate } from "../../../../contracts/tool-labels";
 import { ArchiveIcon, ChatIcon, ClockIcon, ForkIcon } from "../../../ui/icons";
-import { toolStatusMeta } from "./describe";
+import { sectionsWithContent, toolStatusMeta } from "./describe";
 import type { ResolvedToolRow, ToolCallContext } from "./types";
 
 /** Pi-gui's own tool names. The literals match the Electron runtimes that register them. */
@@ -313,7 +313,7 @@ function updateScheduledTaskView(details: Record<string, unknown>): NativeToolVi
 function renderNativeToolBody(view: NativeToolView) {
   return (
     <>
-      {visibleSections(view).map((section) => (
+      {sectionsWithContent(view.sections).map((section) => (
         <section className="timeline-tool__section" key={section.title}>
           <div className="timeline-tool__section-title">{section.title}</div>
           {section.rows && section.rows.length > 0 ? (
@@ -399,11 +399,4 @@ function row(label: string, value: string | undefined, tone?: "error"): FieldRow
 /** Drops rows whose value is empty, the way the other rows omit absent fields. */
 function compactRows(rows: readonly FieldRow[]): readonly FieldRow[] {
   return rows.filter((entry) => entry.value !== "");
-}
-
-/** Rows that have nothing to say do not create an empty section. */
-function visibleSections(view: NativeToolView): readonly ViewSection[] {
-  return view.sections.filter(
-    (section) => (section.rows?.length ?? 0) > 0 || section.text !== undefined,
-  );
 }

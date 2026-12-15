@@ -386,6 +386,27 @@ test("draws an extension's own row from its details payload", () => {
   });
   expect(invalid.kind).toBe("generic");
   expect(textOf(invalid.body?.() ?? null)).toContain("kept");
+
+  // A section with no rows is not drawn, the same rule the app's own rows follow.
+  const emptySection = resolveToolRow({
+    item: toolCall({
+      toolName: "custom",
+      status: "success",
+      output: {
+        details: {
+          "pi-gui.row": {
+            summary: "Ran something",
+            sections: [{ title: "Empty", rows: [] }],
+            code: { text: "let x = 1;" },
+          },
+        },
+      },
+    }),
+  });
+  expect(emptySection.kind).toBe("extension");
+  const emptySectionBody = textOf(emptySection.body?.() ?? null);
+  expect(emptySectionBody).not.toContain("Empty");
+  expect(emptySectionBody).toContain("Code");
 });
 
 test("draws pi-gui's native tools from their structured details", () => {
