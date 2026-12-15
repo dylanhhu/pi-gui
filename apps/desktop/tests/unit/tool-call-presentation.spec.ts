@@ -12,6 +12,12 @@ import {
   toolStatusMeta,
 } from "../../src/features/conversation/tool-call/describe";
 import {
+  codemodeCalls,
+  codemodeOutputText,
+  codemodeScript,
+  codemodeSummary,
+} from "../../src/features/conversation/tool-call/codemode-presentation";
+import {
   firstScalarArgument,
   parseMcpToolName,
 } from "../../src/features/conversation/tool-call/mcp-presentation";
@@ -307,6 +313,70 @@ test("draws an MCP resource tool without a server", () => {
   });
   expect(row.kind).toBe("mcp");
   expect(textOf(row.summary)).toBe("List resources");
+});
+
+test("draws a code mode call with its script, nested calls and output", () => {
+  const script = [
+    "// @options: { models: true }",
+    'const issue = await tools.mcp__linear__get_issue({ id: "ENG-1" });',
+    "return issue;",
+  ].join("\n");
+  expect(codemodeSummary(script)).toBe(
+    'const issue = await tools.mcp__linear__get_issue({ id: "ENG-1" }); return issue;',
+  );
+
+  const row = resolveToolRow({
+    item: toolCall({
+      toolName: "codemode",
+      status: "success",
+      durationMs: 2_400,
+      input: { code: script },
+      output: {
+        content: [
+          { type: "text", text: "Script completed\nWall time 2.4 seconds\nOutput:\nFound ENG-1" },
+        ],
+        details: {
+          calls: [
+            {
+              id: "c1",
+              name: "mcp__linear__get_issue",
+              args: '{"id":"ENG-1"}',
+              status: "ok",
+              durationMs: 800,
+            },
+            {
+              id: "c2",
+              name: "models.classify",
+              args: "…",
+              status: "error",
+              error: "rate limited",
+            },
+            // A malformed entry from an older session file is skipped, not drawn.
+            { id: "c3" },
+          ],
+        },
+      },
+    }),
+  });
+  expect(row.kind).toBe("codemode");
+  expect(textOf(row.summary)).toContain("tools.mcp__linear__get_issue");
+  expect(textOf(row.summary)).not.toContain("@options");
+  expect(row.meta).toBe("done · 2.4s");
+
+  const body = textOf(row.body?.() ?? null);
+  expect(body).toContain("Tool calls");
+  expect(body).toContain("mcp__linear__get_issue");
+  expect(body).toContain('{"id":"ENG-1"}');
+  expect(body).toContain("800ms");
+  expect(body).toContain("rate limited");
+  expect(body).toContain("Found ENG-1");
+  // Pi's repeated header is not part of the script's output.
+  expect(body).not.toContain("Script completed");
+  expect(codemodeCalls({ details: { calls: [{ name: "x", status: "weird" }] } })).toEqual([]);
+  expect(codemodeCalls(undefined)).toEqual([]);
+  expect(codemodeOutputText({ content: [{ type: "text", text: "plain" }] })).toBe("plain");
+  expect(codemodeScript({ code: "x" })).toBe("x");
+  expect(codemodeScript(undefined)).toBe("");
 });
 
 test("copies everything the fallback row shows", () => {

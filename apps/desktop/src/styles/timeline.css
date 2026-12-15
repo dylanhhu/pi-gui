@@ -700,6 +700,59 @@
   overflow-wrap: anywhere;
 }
 
+/* ---- Code mode rows ----------------------------------------------------- */
+
+.timeline-tool__calls {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0 8px;
+  padding: 0 12px;
+  list-style: none;
+}
+
+.timeline-tool__call {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.timeline-tool__call-name {
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.timeline-tool__call-args {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted-soft);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.timeline-tool__call-time {
+  margin-left: auto;
+  color: var(--muted-soft);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.timeline-tool__call[data-status="error"] .timeline-tool__call-name,
+.timeline-tool__call-error {
+  color: var(--error-ink);
+}
+
+.timeline-tool__call-error {
+  flex-basis: 100%;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
 .timeline-tool__meta {
   display: flex;
   flex-wrap: wrap;

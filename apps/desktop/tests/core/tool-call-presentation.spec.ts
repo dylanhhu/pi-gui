@@ -167,6 +167,48 @@ test("draws shell, fallback and file-change tool rows from transcript events", a
     await expect(genericRow.locator(".timeline-tool__pre").nth(2)).toContainText('"count": 2');
     await shoot("fallback-expanded.png");
 
+    // ── A code mode call: the script and the tools it called ──
+    await emit({
+      type: "toolStarted",
+      sessionRef,
+      timestamp,
+      toolName: "codemode",
+      callId: "codemode-1",
+      input: {
+        code: 'const value = await tools.read({ path: "README.md" });\nreturn value;',
+      },
+    });
+    await emit({
+      type: "toolFinished",
+      sessionRef,
+      timestamp,
+      callId: "codemode-1",
+      success: true,
+      durationMs: 2_400,
+      output: {
+        content: [
+          {
+            type: "text",
+            text: "Script completed\nWall time 2.4 seconds\nOutput:\nREADME contents",
+          },
+        ],
+        details: {
+          calls: [
+            { id: "c1", name: "read", args: '{"path":"README.md"}', status: "ok", durationMs: 800 },
+          ],
+        },
+      },
+    });
+    const codemodeRow = window.locator('.timeline-tool[data-tool-kind="codemode"]');
+    await expect(codemodeRow).toHaveCount(1);
+    await expect(codemodeRow.locator(".timeline-tool__label")).toContainText("tools.read");
+    await expect(codemodeRow.locator(".timeline-tool__meta-inline")).toContainText("done · 2.4s");
+    await codemodeRow.locator(".timeline-tool__header").click();
+    await expect(codemodeRow.locator(".timeline-tool__call-name")).toHaveText("read");
+    await expect(codemodeRow.locator(".timeline-tool__call-time")).toHaveText("800ms");
+    await expect(codemodeRow.locator(".timeline-tool__pre").last()).toHaveText("README contents");
+    await shoot("codemode-expanded.png");
+
     // ── An MCP server's tool: server, tool, arguments, result and raw name ──
     await emit({
       type: "toolStarted",
