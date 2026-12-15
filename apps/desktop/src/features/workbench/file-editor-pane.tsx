@@ -4,7 +4,7 @@ import type { PiDesktopApi, WorkspaceFilePreview } from "../../../contracts/ipc"
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { CloseIcon, CopyIcon, WorktreeIcon } from "../../ui/icons";
-import { HorizontalScrollFade } from "../../ui/horizontal-scroll-fade";
+import { HorizontalScrollFade } from "../../ui/scroll-fade-block";
 import { HighlightedLine } from "../../ui/highlighted-line";
 import { MAX_HIGHLIGHTED_LINES, extensionToLanguage } from "../../ui/syntax-highlight";
 import {

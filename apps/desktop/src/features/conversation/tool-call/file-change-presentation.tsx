@@ -1,6 +1,7 @@
 import { InlineDiff, extractDiffFromOutput } from "../../../ui/diff-inline";
 import { extensionToLanguage } from "../../../ui/syntax-highlight";
 import { CopyIcon, DiffIcon } from "../../../ui/icons";
+import { VerticalScrollFade } from "../../../ui/scroll-fade-block";
 import { copyToolText } from "./clipboard";
 import {
   countDiffStats,
@@ -65,7 +66,9 @@ export function resolveFileChangeRow(context: ToolCallContext): ResolvedToolRow 
             <CopyIcon />
           </button>
         </div>
-        <InlineDiff diff={diff} language={language} />
+        <VerticalScrollFade className="timeline-tool__scroll">
+          <InlineDiff diff={diff} language={language} />
+        </VerticalScrollFade>
       </>
     ),
   };

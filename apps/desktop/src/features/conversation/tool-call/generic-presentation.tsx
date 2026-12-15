@@ -1,5 +1,6 @@
 import { extensionToolRowLabel } from "../../../../contracts/tool-labels";
 import { CopyIcon, SparkIcon } from "../../../ui/icons";
+import { VerticalScrollFade } from "../../../ui/scroll-fade-block";
 import { stringifyToolValue } from "../tool-output-images";
 import { copyToolText } from "./clipboard";
 import {
@@ -65,19 +66,28 @@ function renderGenericBody(item: ToolCallContext["item"]) {
       {inputText !== undefined ? (
         <section className="timeline-tool__section">
           <div className="timeline-tool__section-title">Arguments</div>
-          <pre className="timeline-tool__pre">{inputText}</pre>
+          <VerticalScrollFade
+            as="pre"
+            className="timeline-tool__pre timeline-tool__scroll timeline-tool__scroll--input"
+          >
+            {inputText}
+          </VerticalScrollFade>
         </section>
       ) : null}
       {resultText !== undefined ? (
         <section className="timeline-tool__section">
           <div className="timeline-tool__section-title">Result</div>
-          <pre className="timeline-tool__pre">{resultText}</pre>
+          <VerticalScrollFade as="pre" className="timeline-tool__pre timeline-tool__scroll">
+            {resultText}
+          </VerticalScrollFade>
         </section>
       ) : null}
       {details !== undefined ? (
         <details className="timeline-tool__details">
           <summary className="timeline-tool__section-title">Details</summary>
-          <pre className="timeline-tool__pre">{stringifyToolValue(details)}</pre>
+          <VerticalScrollFade as="pre" className="timeline-tool__pre timeline-tool__scroll">
+            {stringifyToolValue(details)}
+          </VerticalScrollFade>
         </details>
       ) : null}
     </>

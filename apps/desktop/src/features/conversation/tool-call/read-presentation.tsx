@@ -1,4 +1,5 @@
 import { CopyIcon, FileIcon } from "../../../ui/icons";
+import { VerticalScrollFade } from "../../../ui/scroll-fade-block";
 import { HighlightedCodeBlock } from "../../../ui/highlighted-code-block";
 import { extensionToLanguage } from "../../../ui/syntax-highlight";
 import { copyToolText } from "./clipboard";
@@ -82,9 +83,9 @@ function renderReadBody(output: unknown, filePath: string) {
           <CopyIcon />
         </button>
       </div>
-      <pre className="timeline-tool__pre">
+      <VerticalScrollFade as="pre" className="timeline-tool__pre timeline-tool__scroll">
         <HighlightedCodeBlock className="timeline-tool__code" code={text} language={language} />
-      </pre>
+      </VerticalScrollFade>
       {notice ? <div className="timeline-tool__footer">{notice}</div> : null}
     </>
   );

@@ -1,5 +1,6 @@
 import { CopyIcon, SparkIcon } from "../../../ui/icons";
 import { HighlightedCodeBlock } from "../../../ui/highlighted-code-block";
+import { VerticalScrollFade } from "../../../ui/scroll-fade-block";
 import { copyToolText } from "./clipboard";
 import { formatToolDuration, oneLine, toolOutputText, toolStatusMeta } from "./describe";
 import type { ResolvedToolRow, ToolCallContext } from "./types";
@@ -136,19 +137,22 @@ function renderCodemodeBody(
               <CopyIcon />
             </button>
           </div>
-          <pre className="timeline-tool__pre">
+          <VerticalScrollFade
+            as="pre"
+            className="timeline-tool__pre timeline-tool__scroll timeline-tool__scroll--input"
+          >
             <HighlightedCodeBlock
               className="timeline-tool__code"
               code={script}
               language="javascript"
             />
-          </pre>
+          </VerticalScrollFade>
         </>
       ) : null}
       {calls.length > 0 ? (
         <section className="timeline-tool__section">
           <div className="timeline-tool__section-title">Tool calls</div>
-          <ul className="timeline-tool__calls">
+          <VerticalScrollFade as="ul" className="timeline-tool__calls timeline-tool__scroll">
             {calls.map((call, index) => (
               <li
                 className="timeline-tool__call"
@@ -167,13 +171,15 @@ function renderCodemodeBody(
                 ) : null}
               </li>
             ))}
-          </ul>
+          </VerticalScrollFade>
         </section>
       ) : null}
       {outputText !== undefined ? (
         <section className="timeline-tool__section">
           <div className="timeline-tool__section-title">Output</div>
-          <pre className="timeline-tool__pre">{outputText}</pre>
+          <VerticalScrollFade as="pre" className="timeline-tool__pre timeline-tool__scroll">
+            {outputText}
+          </VerticalScrollFade>
         </section>
       ) : null}
     </>

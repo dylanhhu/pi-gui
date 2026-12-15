@@ -1,5 +1,6 @@
 import { truncate } from "../../../../contracts/tool-labels";
 import { ArchiveIcon, ChatIcon, ClockIcon, ForkIcon } from "../../../ui/icons";
+import { VerticalScrollFade } from "../../../ui/scroll-fade-block";
 import { sectionsWithContent, toolStatusMeta } from "./describe";
 import type { ResolvedToolRow, ToolCallContext, ToolRowThread } from "./types";
 
@@ -341,7 +342,7 @@ function renderNativeToolBody(view: NativeToolView) {
         <section className="timeline-tool__section" key={section.title}>
           <div className="timeline-tool__section-title">{section.title}</div>
           {section.rows && section.rows.length > 0 ? (
-            <dl className="timeline-tool__args">
+            <VerticalScrollFade as="dl" className="timeline-tool__args timeline-tool__scroll">
               {section.rows.map((entry, index) => (
                 <div className="timeline-tool__arg" key={`${entry.label}:${index}`}>
                   <dt
@@ -352,12 +353,16 @@ function renderNativeToolBody(view: NativeToolView) {
                   <dd className="timeline-tool__arg-value">{entry.value}</dd>
                 </div>
               ))}
-            </dl>
+            </VerticalScrollFade>
           ) : null}
           {section.text !== undefined ? (
-            <pre className="timeline-tool__pre" data-tone={section.error ? "error" : undefined}>
+            <VerticalScrollFade
+              as="pre"
+              className="timeline-tool__pre timeline-tool__scroll"
+              data-tone={section.error ? "error" : undefined}
+            >
               {section.text}
-            </pre>
+            </VerticalScrollFade>
           ) : null}
         </section>
       ))}

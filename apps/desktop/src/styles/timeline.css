@@ -548,8 +548,60 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   overflow: hidden;
+}
+
+/* The expanded body never scrolls as a whole: each block inside it owns its scrollbar, so a
+ * long argument dump cannot push the result out of the row, and the section titles, copy
+ * button and footer stay put while that block's text moves under them. */
+.timeline-tool__scroll {
   max-height: 400px;
   overflow-y: auto;
+  /* A block that hides content past an edge fades it, the way the transcript does. The mask
+   * covers the block's own scrollbar, which stays quiet: the thumb reaches an edge only when
+   * that edge's fade is off. `data-scroll-fade` names the faded edges; see ui/scroll-fade.ts. */
+  --tool-scroll-fade: var(--space-7);
+}
+
+.timeline-tool__scroll[data-scroll-fade="start"] {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--tool-scroll-fade));
+  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--tool-scroll-fade));
+}
+
+.timeline-tool__scroll[data-scroll-fade="end"] {
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    #000 calc(100% - var(--tool-scroll-fade)),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    #000 calc(100% - var(--tool-scroll-fade)),
+    transparent 100%
+  );
+}
+
+/* Declared last because a single mask covers both edges: each state sets one gradient. */
+.timeline-tool__scroll[data-scroll-fade="both"] {
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 var(--tool-scroll-fade),
+    #000 calc(100% - var(--tool-scroll-fade)),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 var(--tool-scroll-fade),
+    #000 calc(100% - var(--tool-scroll-fade)),
+    transparent 100%
+  );
+}
+
+/* A command, an argument list or a script is read at a glance. A pathological one keeps its
+ * own scrollbar instead of owning the row. */
+.timeline-tool__scroll--input {
+  max-height: 200px;
 }
 
 .timeline-tool__diff-header {

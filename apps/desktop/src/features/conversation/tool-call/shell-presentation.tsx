@@ -1,4 +1,5 @@
 import { CopyIcon, TerminalIcon } from "../../../ui/icons";
+import { VerticalScrollFade } from "../../../ui/scroll-fade-block";
 import { copyToolText } from "./clipboard";
 import { isShellToolName, oneLine, shellCommand, toolOutputText, toolStatusMeta } from "./describe";
 import type { ResolvedToolRow, ToolCallContext } from "./types";
@@ -38,7 +39,12 @@ function renderShellBody(
   return (
     <>
       <div className="timeline-tool__shell-header">
-        <code className="timeline-tool__command-full">{label}</code>
+        <VerticalScrollFade
+          as="code"
+          className="timeline-tool__command-full timeline-tool__scroll timeline-tool__scroll--input"
+        >
+          {label}
+        </VerticalScrollFade>
         {timeoutSeconds !== undefined ? (
           <span className="timeline-tool__timeout">timeout {timeoutSeconds}s</span>
         ) : null}
@@ -52,13 +58,14 @@ function renderShellBody(
         </button>
       </div>
       {bodyText !== undefined ? (
-        <pre
-          className="timeline-tool__pre"
+        <VerticalScrollFade
+          as="pre"
+          className="timeline-tool__pre timeline-tool__scroll"
           data-streaming={streaming ? "true" : "false"}
           data-testid="timeline-tool-stream"
         >
           {bodyText}
-        </pre>
+        </VerticalScrollFade>
       ) : null}
     </>
   );

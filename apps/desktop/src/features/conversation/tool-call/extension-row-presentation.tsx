@@ -6,6 +6,7 @@ import {
 import { extensionToolRowLabel } from "../../../../contracts/tool-labels";
 import { CopyIcon, SparkIcon } from "../../../ui/icons";
 import { HighlightedCodeBlock } from "../../../ui/highlighted-code-block";
+import { VerticalScrollFade } from "../../../ui/scroll-fade-block";
 import { copyToolText } from "./clipboard";
 import { sectionsWithContent, toolNameStatusMeta } from "./describe";
 import type { ResolvedToolRow, ToolCallContext } from "./types";
@@ -53,14 +54,14 @@ function renderPayload(payload: ToolRowPayload) {
           {section.title ? (
             <div className="timeline-tool__section-title">{section.title}</div>
           ) : null}
-          <dl className="timeline-tool__args">
+          <VerticalScrollFade as="dl" className="timeline-tool__args timeline-tool__scroll">
             {section.rows.map((row, rowIndex) => (
               <div className="timeline-tool__arg" key={`${row.label}:${rowIndex}`}>
                 <dt className="timeline-tool__arg-name">{row.label}</dt>
                 <dd className="timeline-tool__arg-value">{row.value}</dd>
               </div>
             ))}
-          </dl>
+          </VerticalScrollFade>
         </section>
       ))}
       {payload.code !== undefined ? (
@@ -76,13 +77,13 @@ function renderPayload(payload: ToolRowPayload) {
               <CopyIcon />
             </button>
           </div>
-          <pre className="timeline-tool__pre">
+          <VerticalScrollFade as="pre" className="timeline-tool__pre timeline-tool__scroll">
             <HighlightedCodeBlock
               className="timeline-tool__code"
               code={payload.code.text}
               language={payload.code.language ?? null}
             />
-          </pre>
+          </VerticalScrollFade>
         </section>
       ) : null}
     </>

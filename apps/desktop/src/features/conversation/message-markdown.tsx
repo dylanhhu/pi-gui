@@ -9,7 +9,7 @@ import {
 } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { HorizontalScrollFade } from "../../ui/horizontal-scroll-fade";
+import { HorizontalScrollFade } from "../../ui/scroll-fade-block";
 import { MermaidDiagram } from "./mermaid-diagram";
 import { isMermaidCodeClassName } from "./mermaid-sizing";
 import { remarkTableColumnHints } from "./table-column-hints";

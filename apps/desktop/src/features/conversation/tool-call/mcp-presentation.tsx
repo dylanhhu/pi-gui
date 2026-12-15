@@ -1,5 +1,6 @@
 import { truncate } from "../../../../contracts/tool-labels";
 import { CopyIcon } from "../../../ui/icons";
+import { VerticalScrollFade } from "../../../ui/scroll-fade-block";
 import { stringifyToolValue } from "../tool-output-images";
 import { copyToolText } from "./clipboard";
 import { toolOutputText, toolStatusMeta } from "./describe";
@@ -125,7 +126,10 @@ function renderMcpBody(item: ToolCallContext["item"]) {
       {hasArguments(item.input) ? (
         <section className="timeline-tool__section">
           <div className="timeline-tool__section-title">Arguments</div>
-          <dl className="timeline-tool__args">
+          <VerticalScrollFade
+            as="dl"
+            className="timeline-tool__args timeline-tool__scroll timeline-tool__scroll--input"
+          >
             {Object.entries(item.input as Record<string, unknown>).map(([name, value]) => (
               <div className="timeline-tool__arg" key={name}>
                 <dt className="timeline-tool__arg-name">{name}</dt>
@@ -134,13 +138,15 @@ function renderMcpBody(item: ToolCallContext["item"]) {
                 </dd>
               </div>
             ))}
-          </dl>
+          </VerticalScrollFade>
         </section>
       ) : null}
       {resultText !== undefined ? (
         <section className="timeline-tool__section">
           <div className="timeline-tool__section-title">Result</div>
-          <pre className="timeline-tool__pre">{resultText}</pre>
+          <VerticalScrollFade as="pre" className="timeline-tool__pre timeline-tool__scroll">
+            {resultText}
+          </VerticalScrollFade>
         </section>
       ) : null}
       <div className="timeline-tool__footer">{item.toolName}</div>

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { CopyIcon, FolderIcon, SearchIcon } from "../../../ui/icons";
+import { VerticalScrollFade } from "../../../ui/scroll-fade-block";
 import { copyToolText } from "./clipboard";
 import {
   oneLine,
@@ -194,9 +195,11 @@ function renderGrepBody(lines: readonly GrepLine[], text: string, notice: string
   return (
     <>
       {copyAction(text)}
-      {lines.length === 0
-        ? plainResult(text)
-        : groupByPath(lines).map(([path, group]) => (
+      {lines.length === 0 ? (
+        plainResult(text)
+      ) : (
+        <VerticalScrollFade className="timeline-tool__scroll">
+          {groupByPath(lines).map(([path, group]) => (
             <section className="timeline-tool__match-group" key={path}>
               <div className="timeline-tool__match-path">{path}</div>
               <div className="timeline-tool__matches">
@@ -212,6 +215,8 @@ function renderGrepBody(lines: readonly GrepLine[], text: string, notice: string
               </div>
             </section>
           ))}
+        </VerticalScrollFade>
+      )}
       {notice ? <div className="timeline-tool__footer">{notice}</div> : null}
     </>
   );
@@ -229,7 +234,7 @@ function renderEntriesBody(
       {entries.length === 0 ? (
         plainResult(text)
       ) : (
-        <ul className="timeline-tool__entries">
+        <VerticalScrollFade as="ul" className="timeline-tool__entries timeline-tool__scroll">
           {entries.map((entry, index) => (
             <li
               className={`timeline-tool__entry${
@@ -240,7 +245,7 @@ function renderEntriesBody(
               {entry}
             </li>
           ))}
-        </ul>
+        </VerticalScrollFade>
       )}
       {notice ? <div className="timeline-tool__footer">{notice}</div> : null}
     </>
@@ -249,7 +254,11 @@ function renderEntriesBody(
 
 /** A result the row has no structure for: Pi's own sentence, or text this parser cannot read. */
 function plainResult(text: string) {
-  return text ? <pre className="timeline-tool__pre">{text}</pre> : null;
+  return text ? (
+    <VerticalScrollFade as="pre" className="timeline-tool__pre timeline-tool__scroll">
+      {text}
+    </VerticalScrollFade>
+  ) : null;
 }
 
 function copyAction(text: string) {

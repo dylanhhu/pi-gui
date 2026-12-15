@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import type { SessionDriverEvent, SessionRef } from "@pi-gui/session-driver";
@@ -505,6 +505,169 @@ test("draws every tool row kind from transcript events", async () => {
     await expect(
       window.locator('.timeline-tool[data-tool-kind="shell"] .timeline-tool__label'),
     ).toHaveText("printf hello");
+  } finally {
+    await harness.close();
+  }
+});
+
+/** Enough lines to overflow any of the body's blocks at the default window height. */
+function longLines(prefix: string): string {
+  return Array.from({ length: 80 }, (_, index) => `${prefix} ${index + 1}`).join("\n");
+}
+
+/** A block that caps its own height and scrolls the text inside it. */
+async function expectOwnScroller(block: Locator, maxHeight: string): Promise<void> {
+  await expect(block).toHaveCSS("overflow-y", "auto");
+  await expect(block).toHaveCSS("max-height", maxHeight);
+  await expect
+    .poll(() => block.evaluate((element) => element.scrollHeight > element.clientHeight + 1))
+    .toBe(true);
+}
+
+/**
+ * An expanded body scrolls by block, not as a whole. With one cap on the body, a long command or
+ * argument dump pushed the result out of the row and the section headings scrolled away with it.
+ */
+test("bounds each block of an expanded tool body instead of scrolling the body", async () => {
+  test.setTimeout(90_000);
+  const proofDir = process.env.PI_APP_TOOL_BODY_SCROLL_PROOF_DIR?.trim();
+  if (proofDir) {
+    await mkdir(proofDir, { recursive: true });
+  }
+  const userDataDir = await makeUserDataDir();
+  const workspacePath = await makeWorkspace("tool-body-scroll");
+  const harness = await launchDesktop(userDataDir, {
+    initialWorkspaces: [workspacePath],
+    testMode: "background",
+  });
+
+  try {
+    const window = await harness.firstWindow();
+    await createNamedThread(window, "Tool body scroll");
+    const sessionRef = await selectedSessionRef(window);
+    const timestamp = new Date().toISOString();
+    const emit = (event: SessionDriverEvent) => emitTestSessionEvent(harness, event);
+    const shoot = async (name: string) => {
+      if (proofDir) {
+        await window.screenshot({ path: join(proofDir, name) });
+      }
+    };
+
+    // ── A shell call whose command and output both outgrow their own blocks ──
+    await emit({
+      type: "toolStarted",
+      sessionRef,
+      timestamp,
+      toolName: "bash",
+      callId: "bash-long",
+      input: { command: longLines("run") },
+    });
+    await emit({
+      type: "toolFinished",
+      sessionRef,
+      timestamp,
+      callId: "bash-long",
+      success: true,
+      durationMs: 40,
+      output: { content: [{ type: "text", text: longLines("output line") }] },
+    });
+    const shellRow = window.locator('.timeline-tool[data-tool-kind="shell"]');
+    await shellRow.locator(".timeline-tool__header").click();
+    await expectOwnScroller(shellRow.locator(".timeline-tool__scroll--input"), "200px");
+    await expectOwnScroller(shellRow.locator(".timeline-tool__pre.timeline-tool__scroll"), "400px");
+
+    // The body keeps no scroller of its own: both blocks cap themselves, so it fits them.
+    const body = shellRow.locator(".timeline-tool__body");
+    await expect(body).toHaveCSS("overflow-y", "hidden");
+    await expect(body).toHaveCSS("max-height", "none");
+    await expect
+      .poll(() =>
+        body.evaluate((element) => ({
+          fitsBlocks: element.scrollHeight <= element.clientHeight + 1,
+        })),
+      )
+      .toEqual({ fitsBlocks: true });
+    await shellRow.scrollIntoViewIfNeeded();
+    await shoot("shell-blocks-scroll.png");
+
+    // ── A fallback call: the arguments block is capped, and its heading stays above it ──
+    await emit({
+      type: "toolStarted",
+      sessionRef,
+      timestamp,
+      toolName: "invent_tool",
+      callId: "generic-long",
+      // A string input stays one argument per line; an object would escape its newlines and
+      // barely overflow the block.
+      input: longLines("argument"),
+    });
+    await emit({
+      type: "toolFinished",
+      sessionRef,
+      timestamp,
+      callId: "generic-long",
+      success: true,
+      durationMs: 20,
+      output: { content: [{ type: "text", text: longLines("result") }] },
+    });
+    const genericRow = window.locator('.timeline-tool[data-tool-kind="generic"]');
+    await genericRow.locator(".timeline-tool__header").click();
+    const argumentBlock = genericRow.locator(".timeline-tool__scroll--input");
+    await expectOwnScroller(argumentBlock, "200px");
+    await expectOwnScroller(genericRow.locator(".timeline-tool__pre").nth(1), "400px");
+
+    const heading = await argumentBlock.evaluate((block) => {
+      const title = block.parentElement?.querySelector<HTMLElement>(
+        ".timeline-tool__section-title",
+      );
+      if (!title) {
+        throw new Error("Expected the arguments heading above the block");
+      }
+      const before = title.getBoundingClientRect().top;
+      block.scrollTo({ top: block.scrollHeight });
+      return {
+        aboveBlock: title.getBoundingClientRect().bottom <= block.getBoundingClientRect().top + 1,
+        holdsStill: Math.abs(title.getBoundingClientRect().top - before) <= 1,
+        scrolledToEnd: block.scrollTop > 0,
+      };
+    });
+    expect(heading).toEqual({ aboveBlock: true, holdsStill: true, scrolledToEnd: true });
+
+    // ── Each block fades the edge that still hides text, as the transcript does ──
+    await expect(argumentBlock).toHaveAttribute("data-scroll-fade", "start");
+    await expect(argumentBlock).not.toHaveCSS("mask-image", "none");
+    await argumentBlock.evaluate((block) => block.scrollTo({ top: block.scrollHeight / 3 }));
+    await expect(argumentBlock).toHaveAttribute("data-scroll-fade", "both");
+    await shoot("arguments-scrolled.png");
+
+    // A block that fits its box hides nothing, so it fades nowhere and carries no mask.
+    await emit({
+      type: "toolStarted",
+      sessionRef,
+      timestamp,
+      toolName: "invent_tool",
+      callId: "generic-short",
+      input: { alpha: 1 },
+    });
+    await emit({
+      type: "toolFinished",
+      sessionRef,
+      timestamp,
+      callId: "generic-short",
+      success: true,
+      durationMs: 5,
+      output: { content: [{ type: "text", text: "short result" }] },
+    });
+    const shortRow = window.locator('.timeline-tool[data-tool-kind="generic"]').nth(1);
+    await shortRow.locator(".timeline-tool__header").click();
+    await expect(shortRow.locator(".timeline-tool__scroll").first()).toHaveAttribute(
+      "data-scroll-fade",
+      "none",
+    );
+    await expect(shortRow.locator(".timeline-tool__scroll").first()).toHaveCSS(
+      "mask-image",
+      "none",
+    );
   } finally {
     await harness.close();
   }
