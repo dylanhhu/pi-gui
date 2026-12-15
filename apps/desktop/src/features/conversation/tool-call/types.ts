@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { TimelineToolCall } from "../../../../contracts/timeline-types";
 
 /** The presentation a tool row resolved to. A new kind is a new module plus a registry entry. */
-export type ToolKind = "shell" | "read" | "file-change" | "generic";
+export type ToolKind = "shell" | "read" | "file-change" | "mcp" | "generic";
 
 export interface ToolCallContext {
   readonly item: TimelineToolCall;

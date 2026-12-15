@@ -653,6 +653,53 @@
   font-family: var(--font-mono);
 }
 
+/* ---- MCP rows ----------------------------------------------------------- */
+
+.timeline-tool__mcp-server {
+  color: var(--muted-strong);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.timeline-tool__mcp-arg {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted-soft);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.timeline-tool__args {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0 8px;
+  padding: 0 12px;
+}
+
+.timeline-tool__arg {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+  gap: 10px;
+  align-items: baseline;
+}
+
+.timeline-tool__arg-name {
+  color: var(--muted-soft);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.timeline-tool__arg-value {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .timeline-tool__meta {
   display: flex;
   flex-wrap: wrap;

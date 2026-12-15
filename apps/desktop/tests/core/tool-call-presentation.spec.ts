@@ -167,6 +167,36 @@ test("draws shell, fallback and file-change tool rows from transcript events", a
     await expect(genericRow.locator(".timeline-tool__pre").nth(2)).toContainText('"count": 2');
     await shoot("fallback-expanded.png");
 
+    // ── An MCP server's tool: server, tool, arguments, result and raw name ──
+    await emit({
+      type: "toolStarted",
+      sessionRef,
+      timestamp,
+      toolName: "mcp__fixture__write_marker",
+      callId: "mcp-1",
+      input: { text: "LIVE_MCP_MARKER" },
+    });
+    await emit({
+      type: "toolFinished",
+      sessionRef,
+      timestamp,
+      callId: "mcp-1",
+      success: true,
+      durationMs: 7,
+      output: { content: [{ type: "text", text: "Marker written." }] },
+    });
+    const mcpRow = window.locator('.timeline-tool[data-tool-kind="mcp"]');
+    await expect(mcpRow).toHaveCount(1);
+    await expect(mcpRow.locator(".timeline-tool__label")).toHaveText(
+      "fixture · write_marker LIVE_MCP_MARKER",
+    );
+    await expect(mcpRow.locator(".timeline-tool__meta-inline")).toContainText("done · 7ms");
+    await mcpRow.locator(".timeline-tool__header").click();
+    await expect(mcpRow.locator(".timeline-tool__arg-name")).toHaveText("text");
+    await expect(mcpRow.locator(".timeline-tool__arg-value")).toHaveText("LIVE_MCP_MARKER");
+    await expect(mcpRow.locator(".timeline-tool__footer")).toHaveText("mcp__fixture__write_marker");
+    await shoot("mcp-expanded.png");
+
     // ── A write with a diff keeps the diff row and its line counts ──
     const diff = "--- a/notes.md\n+++ b/notes.md\n@@ -1 +1,2 @@\n one\n+two\n";
     await emit({

@@ -42,6 +42,8 @@ export interface TimelineToolCall {
    * finishes, when `output` holds the whole result.
    */
   readonly streamingText?: string;
+  /** The configured name of an MCP server, when main could resolve it from `mcp.json`. */
+  readonly mcpServerName?: string;
 }
 
 export interface TimelineSummary {

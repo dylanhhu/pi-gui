@@ -91,6 +91,7 @@ import {
   updateSessionRecord,
 } from "../conversation/app-store-session-state";
 import { StreamingUiPublisher } from "../conversation/streaming-ui-publisher";
+import { mcpServerNameForTool, mcpServerNames } from "../conversation/mcp-tool-names";
 import type { RefreshStateOptions } from "./refresh-state-options";
 import {
   readPersistedUiState,
@@ -247,6 +248,8 @@ export class DesktopAppStore {
   });
   /** Per-workspace serial queue so focus reconciles never overlap or race. */
   private readonly externalChangeQueues = new Map<string, Promise<void>>();
+  /** Configured MCP server names per workspace, keyed by their `mcp__<server>` namespace. */
+  private readonly mcpServerNamesByWorkspace = new Map<string, ReadonlyMap<string, string>>();
   /**
    * Last-seen `mtimeMs` per watched settings file (global + per-workspace). Focus
    * reconcile reloads runtime only when a file's mtime moved since the last check,
@@ -1989,6 +1992,26 @@ export class DesktopAppStore {
     };
   }
 
+  /**
+   * The configured server behind an `mcp__<server>__<tool>` call. Pi sanitizes `-` to `_` in the
+   * tool name, so only the configuration knows what the server is really called; a server an
+   * extension registered has no entry and the row falls back to the namespace.
+   */
+  private mcpServerNameFor(workspaceId: string, toolName: string): string | undefined {
+    const names =
+      this.mcpServerNamesByWorkspace.get(workspaceId) ?? this.loadMcpServerNames(workspaceId);
+    return mcpServerNameForTool(names, toolName);
+  }
+
+  private loadMcpServerNames(workspaceId: string): ReadonlyMap<string, string> {
+    const ws = this.workspaceRefFromState(workspaceId);
+    const names = ws
+      ? mcpServerNames(this.driver.runtimeSupervisor.listMcpServers(ws).servers)
+      : new Map<string, string>();
+    this.mcpServerNamesByWorkspace.set(workspaceId, names);
+    return names;
+  }
+
   async addMcpServer(workspaceId: string, server: NewMcpServerInput): Promise<DesktopAppState> {
     // The global file reaches every folder, so a clash with any folder's project file counts.
     return this.withMcpConfigChange(workspaceId, "global", (ws) =>
@@ -2082,6 +2105,8 @@ export class DesktopAppStore {
     change: (ws: WorkspaceRef) => void | Promise<void>,
   ): Promise<DesktopAppState> {
     await this.initialize();
+    // A changed mcp.json renames servers for every row built after it.
+    this.mcpServerNamesByWorkspace.clear();
     const ws = this.workspaceRefFromState(workspaceId);
     if (!ws) {
       return this.withError(`Unknown workspace: ${workspaceId}`);
@@ -2854,6 +2879,7 @@ export class DesktopAppStore {
     const transcript = timelineFromDriverTranscript(
       await this.driver.getTranscript(sessionRef),
       extensionToolLabels(this.runtimeByWorkspace.get(sessionRef.workspaceId)),
+      (toolName) => this.mcpServerNameFor(sessionRef.workspaceId, toolName),
     );
     this.sessionState.loadedTranscriptKeys.add(key);
     this.sessionState.transcriptCache.set(key, transcript);
@@ -2865,6 +2891,7 @@ export class DesktopAppStore {
     const transcript = timelineFromDriverTranscript(
       await this.driver.getTranscript(sessionRef),
       extensionToolLabels(this.runtimeByWorkspace.get(sessionRef.workspaceId)),
+      (toolName) => this.mcpServerNameFor(sessionRef.workspaceId, toolName),
     );
     this.sessionState.loadedTranscriptKeys.add(key);
     this.sessionState.transcriptCache.set(key, transcript);
@@ -3700,6 +3727,7 @@ export class DesktopAppStore {
         activeThinkingBySession: this.sessionState.activeThinkingBySession,
         extensionToolLabels: (ref) =>
           extensionToolLabels(this.runtimeByWorkspace.get(ref.workspaceId)),
+        mcpServerName: (ref, toolName) => this.mcpServerNameFor(ref.workspaceId, toolName),
       });
       this.state = applySessionEventState(
         this.state,

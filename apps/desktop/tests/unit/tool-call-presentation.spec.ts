@@ -12,6 +12,10 @@ import {
   toolStatusMeta,
 } from "../../src/features/conversation/tool-call/describe";
 import {
+  firstScalarArgument,
+  parseMcpToolName,
+} from "../../src/features/conversation/tool-call/mcp-presentation";
+import {
   readRange,
   splitReadNotice,
 } from "../../src/features/conversation/tool-call/read-presentation";
@@ -238,19 +242,71 @@ test("draws a read call that returned an image as its file note", () => {
   expect(row.body).toBeDefined();
 });
 
-test("keeps MCP tools generic until their presentation lands", () => {
+test("parses an MCP tool name into its server and tool halves", () => {
+  expect(parseMcpToolName("mcp__linear__get_issue")).toEqual({
+    server: "linear",
+    tool: "get_issue",
+  });
+  // A server or tool name may itself contain `__`; the split is a best guess.
+  expect(parseMcpToolName("mcp__my_server__a__b")).toEqual({
+    server: "my_server",
+    tool: "a__b",
+  });
+  expect(parseMcpToolName("mcp__linear")).toEqual({ tool: "linear" });
+  expect(parseMcpToolName("list_mcp_resources")).toBeUndefined();
+  expect(parseMcpToolName("read")).toBeUndefined();
+  expect(firstScalarArgument({ id: "ENG-123", all: true })).toBe("ENG-123");
+  expect(firstScalarArgument({ all: true })).toBe("true");
+  expect(firstScalarArgument(undefined)).toBeUndefined();
+});
+
+test("draws an MCP tool with its server, tool, arguments and result", () => {
   const row = resolveToolRow({
     item: toolCall({
-      toolName: "mcp__linear__get_issue",
+      toolName: "mcp__my_server__get_issue",
       status: "success",
-      label: "Ran mcp__linear__get_issue: ENG-123",
+      durationMs: 1_400,
+      input: { id: "ENG-123", includeComments: true },
+      output: { content: [{ type: "text", text: "Issue body" }] },
+    }),
+  });
+  expect(row.kind).toBe("mcp");
+  expect(textOf(row.summary)).toBe("my_server · get_issue ENG-123");
+  expect(row.meta).toBe("done · 1.4s");
+  const body = textOf(row.body?.() ?? null);
+  expect(body).toContain("Arguments");
+  expect(body).toContain("id");
+  expect(body).toContain("ENG-123");
+  expect(body).toContain("includeComments");
+  expect(body).toContain("true");
+  expect(body).toContain("Issue body");
+  // The raw name stays visible: the server/tool split is a guess.
+  expect(body).toContain("mcp__my_server__get_issue");
+});
+
+test("uses the configured MCP server name instead of its sanitized namespace", () => {
+  const row = resolveToolRow({
+    item: toolCall({
+      toolName: "mcp__my_server__get_issue",
+      mcpServerName: "my-server",
+      status: "success",
       input: { id: "ENG-123" },
       output: { content: [{ type: "text", text: "Issue body" }] },
     }),
   });
-  expect(row.kind).toBe("generic");
-  expect(textOf(row.summary)).toBe("Ran mcp__linear__get_issue: ENG-123");
-  expect(row.meta).toBe("mcp__linear__get_issue · done");
+  expect(textOf(row.summary)).toBe("my-server · get_issue ENG-123");
+});
+
+test("draws an MCP resource tool without a server", () => {
+  const row = resolveToolRow({
+    item: toolCall({
+      toolName: "list_mcp_resources",
+      status: "success",
+      output: { content: [{ type: "text", text: "docs" }] },
+    }),
+  });
+  expect(row.kind).toBe("mcp");
+  expect(textOf(row.summary)).toBe("List resources");
 });
 
 test("copies everything the fallback row shows", () => {

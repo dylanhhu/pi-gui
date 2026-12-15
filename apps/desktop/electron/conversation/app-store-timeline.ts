@@ -45,11 +45,18 @@ interface TimelineRuntimeState {
   readonly activeThinkingBySession: Map<string, string>;
   /** Labels of the tools the session's folder extensions registered. */
   readonly extensionToolLabels: (sessionRef: SessionRef) => ExtensionToolLabels;
+  /**
+   * The configured name behind an `mcp__<server>__<tool>` call, so a server named
+   * `my-server` is drawn as itself rather than as its sanitized namespace. Absent when the
+   * caller has no MCP configuration; the row then falls back to the namespace.
+   */
+  readonly mcpServerName?: (sessionRef: SessionRef, toolName: string) => string | undefined;
 }
 
 export function timelineFromDriverTranscript(
   items: readonly SessionTranscriptItem[],
   extensionToolLabels: ExtensionToolLabels,
+  mcpServerName?: (toolName: string) => string | undefined,
 ): TranscriptMessage[] {
   return items.map((item) => {
     if (item.kind !== "tool") {
@@ -57,6 +64,7 @@ export function timelineFromDriverTranscript(
     }
     const detail = detailFromOutput(item.output);
     const extensionLabel = extensionToolLabels.get(item.toolName);
+    const mcpServer = mcpServerName?.(item.toolName);
     return {
       ...makeToolItem(
         item.callId,
@@ -70,6 +78,7 @@ export function timelineFromDriverTranscript(
           ...(item.input !== undefined ? { input: item.input } : {}),
           ...(item.output !== undefined ? { output: item.output } : {}),
           ...(item.durationMs !== undefined ? { durationMs: item.durationMs } : {}),
+          ...(mcpServer !== undefined ? { mcpServerName: mcpServer } : {}),
         },
       ),
       createdAt: item.createdAt,
@@ -377,6 +386,7 @@ export function applyTimelineEvent(
             ? toolLabel(event.toolName, event.input)
             : extensionToolRowLabel(extensionLabel, event.input),
         input: event.input,
+        mcpServerName: state.mcpServerName?.(event.sessionRef, event.toolName),
       });
       break;
     }
@@ -525,6 +535,8 @@ function upsertToolRow(
     readonly streamingText?: string;
     /** The result has arrived, so its `output` replaces any streamed tail. */
     readonly clearStreamingText?: boolean;
+    /** The configured MCP server name, once the caller resolved it. */
+    readonly mcpServerName?: string;
   },
 ) {
   const index = transcript.findIndex((item) => item.kind === "tool" && item.callId === callId);
@@ -544,6 +556,7 @@ function upsertToolRow(
       streamingText: patch.clearStreamingText
         ? undefined
         : (patch.streamingText ?? existingTool?.streamingText),
+      mcpServerName: patch.mcpServerName ?? existingTool?.mcpServerName,
     },
   );
 
