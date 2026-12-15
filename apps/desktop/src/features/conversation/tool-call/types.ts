@@ -20,6 +20,12 @@ export interface ToolCallContext {
   readonly extensionLabel?: string;
 }
 
+/** A thread a row's result names, in the form the window selects a thread by. */
+export interface ToolRowThread {
+  readonly workspaceId: string;
+  readonly sessionId: string;
+}
+
 /**
  * Everything one tool row draws, resolved once from the call. `body` is a thunk so a
  * collapsed row never serializes a large result. The shell owns the chrome every kind
@@ -37,4 +43,6 @@ export interface ResolvedToolRow {
   readonly body?: () => ReactNode;
   /** Path the "View in changes" button opens. */
   readonly filePath?: string;
+  /** Set when the result names a thread, which the row can open. */
+  readonly thread?: ToolRowThread;
 }

@@ -15,17 +15,20 @@ export function ToolCallItem({
   expanded,
   onToggle,
   onViewFileInDiff,
+  onOpenThread,
 }: {
   readonly item: TimelineToolCall;
   readonly expanded: boolean;
   readonly onToggle?: (callId: string) => void;
   readonly onViewFileInDiff?: (path: string) => void;
+  readonly onOpenThread?: (target: { workspaceId: string; sessionId: string }) => void;
 }) {
   const extensionLabel = useExtensionToolLabel(item.toolName);
   const row = resolveToolRow({ item, extensionLabel });
   const images = toolOutputImages(item.output);
   const body = row.body;
   const filePath = row.filePath;
+  const thread = row.thread;
   const inlineDetail = item.status === "error" ? item.detail : undefined;
 
   return (
@@ -69,6 +72,21 @@ export function ToolCallItem({
             }}
           >
             <DiffIcon />
+          </button>
+        ) : null}
+        {thread && onOpenThread ? (
+          // A word rather than a glyph: the row's own glyph already stands for a thread, so a
+          // second chat bubble would not say what the button does.
+          <button
+            className="timeline-tool__row-action"
+            data-testid="timeline-tool-open-thread"
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              onOpenThread(thread);
+            }}
+          >
+            Open thread
           </button>
         ) : null}
       </div>

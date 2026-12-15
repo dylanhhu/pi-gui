@@ -456,6 +456,55 @@ test("draws every tool row kind from transcript events", async () => {
     await expect(editRow.locator(".diff-inline")).toBeVisible();
     await expect(editRow.locator(".timeline-tool__diff-filename")).toContainText("docs/notes.md");
     await shoot("file-change-expanded.png");
+
+    // ── A thread tool's row opens the thread its result names ──
+    // The row is seeded into a second thread, so opening the first one is observable. Its
+    // details are a finished projection (`messages` is an array), which the orchestration
+    // owner records as-is instead of looking the thread up.
+    await createNamedThread(window, "Thread opener");
+    const openerRef = await selectedSessionRef(window);
+    await emit({
+      type: "toolStarted",
+      sessionRef: openerRef,
+      timestamp,
+      toolName: "read_thread",
+      callId: "read-thread-1",
+      input: { threadId: sessionRef.sessionId },
+    });
+    await emit({
+      type: "toolFinished",
+      sessionRef: openerRef,
+      timestamp,
+      callId: "read-thread-1",
+      success: true,
+      output: {
+        content: [{ type: "text", text: "Thread: Tool call presentation" }],
+        details: {
+          action: "pi_gui_read_thread",
+          threadId: sessionRef.sessionId,
+          workspaceId: sessionRef.workspaceId,
+          sessionId: sessionRef.sessionId,
+          title: "Tool call presentation",
+          status: "idle",
+          messages: [],
+        },
+      },
+    });
+    const threadRow = window.locator('.timeline-tool[data-tool-kind="orchestration"]');
+    await expect(threadRow.locator(".timeline-tool__label")).toHaveText(
+      "Read thread: Tool call presentation",
+    );
+    await expect(threadRow.getByTestId("timeline-tool-open-thread")).toBeVisible();
+    await threadRow.scrollIntoViewIfNeeded();
+    await shoot("thread-open-action.png");
+    await threadRow.getByTestId("timeline-tool-open-thread").click();
+    await expect
+      .poll(async () => (await getDesktopState(window)).selectedSessionId)
+      .toBe(sessionRef.sessionId);
+    // The first thread's own rows are what the window switched to.
+    await expect(
+      window.locator('.timeline-tool[data-tool-kind="shell"] .timeline-tool__label'),
+    ).toHaveText("printf hello");
   } finally {
     await harness.close();
   }

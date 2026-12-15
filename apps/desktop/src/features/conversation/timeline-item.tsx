@@ -46,6 +46,7 @@ export function TimelineItem({
   expandedToolCallIds,
   onToggleToolCall,
   onViewFileInDiff,
+  onOpenThread,
   sourceMessageIndex,
   onForkFromMessage,
   onOpenTurnChange,
@@ -63,6 +64,7 @@ export function TimelineItem({
   readonly expandedToolCallIds?: ReadonlySet<string>;
   readonly onToggleToolCall?: (callId: string) => void;
   readonly onViewFileInDiff?: (path: string) => void;
+  readonly onOpenThread?: (target: { workspaceId: string; sessionId: string }) => void;
   readonly sourceMessageIndex?: number;
   readonly onForkFromMessage?: (messageIndex: number, preview?: string) => void;
   readonly onOpenTurnChange?: OpenTurnChange;
@@ -116,6 +118,7 @@ export function TimelineItem({
           expanded={expandedToolCallIds?.has(item.callId) ?? false}
           onToggle={onToggleToolCall}
           onViewFileInDiff={onViewFileInDiff}
+          onOpenThread={onOpenThread}
         />
       );
     case "summary":

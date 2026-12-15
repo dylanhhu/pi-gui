@@ -1,7 +1,7 @@
 import { truncate } from "../../../../contracts/tool-labels";
 import { ArchiveIcon, ChatIcon, ClockIcon, ForkIcon } from "../../../ui/icons";
 import { sectionsWithContent, toolStatusMeta } from "./describe";
-import type { ResolvedToolRow, ToolCallContext } from "./types";
+import type { ResolvedToolRow, ToolCallContext, ToolRowThread } from "./types";
 
 /** Pi-gui's own tool names. The literals match the Electron runtimes that register them. */
 const CREATE_CHILD_THREAD = "create_child_thread";
@@ -66,8 +66,32 @@ export function resolveNativeToolRow(context: ToolCallContext): ResolvedToolRow 
     glyph: glyphFor(item.toolName),
     summary: view.summary,
     meta: toolStatusMeta(item.status, item.durationMs),
+    thread: openableThread(item.toolName, item.output),
     body: () => renderNativeToolBody(view),
   };
+}
+
+/**
+ * The thread a call's details name. `create_child_thread` reports the child as
+ * `childWorkspaceId`/`childSessionId`; reading a thread and messaging one report the target as
+ * `workspaceId`/`sessionId`. A listing names a thread per row instead, so it has no single one.
+ */
+export function openableThread(toolName: string, output: unknown): ToolRowThread | undefined {
+  if (
+    toolName !== CREATE_CHILD_THREAD &&
+    toolName !== READ_THREAD &&
+    toolName !== SEND_MESSAGE_TO_THREAD
+  ) {
+    return undefined;
+  }
+  const details = recordFrom(output, "details");
+  if (!details) {
+    return undefined;
+  }
+  const child = toolName === CREATE_CHILD_THREAD;
+  const workspaceId = stringValue(child ? details.childWorkspaceId : details.workspaceId);
+  const sessionId = stringValue(child ? details.childSessionId : details.sessionId);
+  return workspaceId && sessionId ? { workspaceId, sessionId } : undefined;
 }
 
 /** The plain view for one pi-gui tool call, or undefined when its details are not recognized. */

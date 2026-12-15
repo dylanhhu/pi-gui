@@ -21,6 +21,7 @@ import {
 } from "../../src/features/conversation/tool-call/mcp-presentation";
 import {
   nativeToolView,
+  openableThread,
   type NativeToolView,
 } from "../../src/features/conversation/tool-call/native-tools-presentation";
 import {
@@ -636,4 +637,36 @@ test("draws pi-gui's native tools from their structured details", () => {
   expect(rendered.kind).toBe("orchestration");
   expect(rendered.meta).toBe("done · 900ms");
   expect(textOf(rendered.body?.() ?? null)).toContain("Fix the parser");
+
+  // A result that names one thread offers to open it. A listing names a thread per row, and a
+  // failure has no target, so neither offers the action.
+  expect(
+    openableThread("create_child_thread", {
+      details: { childWorkspaceId: "workspace", childSessionId: "child" },
+    }),
+  ).toEqual({ workspaceId: "workspace", sessionId: "child" });
+  expect(openableThread("read_thread", { details: { workspaceId: "w", sessionId: "s" } })).toEqual({
+    workspaceId: "w",
+    sessionId: "s",
+  });
+  expect(
+    openableThread("send_message_to_thread", { details: { workspaceId: "w", sessionId: "s" } }),
+  ).toEqual({ workspaceId: "w", sessionId: "s" });
+  expect(
+    openableThread("list_threads", { details: { workspaceId: "w", sessionId: "s" } }),
+  ).toBeUndefined();
+  expect(openableThread("read_thread", { details: { threadId: "t" } })).toBeUndefined();
+
+  const threadRow = resolveToolRow({
+    item: toolCall({
+      toolName: "read_thread",
+      status: "success",
+      input: { threadId: "t" },
+      output: {
+        content: [{ type: "text", text: "Thread transcript" }],
+        details: { threadId: "t", workspaceId: "w", sessionId: "s", messages: [] },
+      },
+    }),
+  });
+  expect(threadRow.thread).toEqual({ workspaceId: "w", sessionId: "s" });
 });

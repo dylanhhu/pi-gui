@@ -15,6 +15,7 @@ import { DesktopStartupSurface, toStartupSurfaceState } from "./desktop-recovery
 import { buildFileWorkbenchContexts } from "./file-workbench-contexts";
 import { canTogglePrimarySidebar } from "./app-shell-utils";
 import { useDesktopCommands } from "./use-desktop-commands";
+import { useThreadSelection } from "./use-thread-selection";
 import { useRunningLabel } from "../features/conversation/hooks/use-running-label";
 import { useTimelineViewport } from "../features/conversation/hooks/use-timeline-viewport";
 import { buildDisplayTimelineItems } from "../features/conversation/timeline-turns";
@@ -363,9 +364,26 @@ export default function App() {
   const threadOnScreenKey = snapshot?.activeView === "threads" ? selectedSessionKey : "";
   const threadOnScreenKeyRef = useRef(threadOnScreenKey);
   threadOnScreenKeyRef.current = threadOnScreenKey;
-  const selectThreadRef = useRef<(target: { workspaceId: string; sessionId: string }) => void>(
-    () => {},
-  );
+  const focusComposer = () => {
+    window.requestAnimationFrame(() => {
+      if (restoreTopmostDialogFocus()) {
+        return;
+      }
+      composerRef.current?.focus();
+    });
+  };
+  const selectThread = useThreadSelection({
+    selectSession: (target) => {
+      if (!api) throw new Error("The desktop bridge is unavailable.");
+      return api.selectSession(target);
+    },
+    setSnapshot,
+    currentWorkspaceId: selectedWorkspace?.id,
+    currentSessionId: selectedSession?.id,
+    flushDraft: flushComposerDraft,
+    saveViewport: viewport.savePosition,
+    focusComposer,
+  });
   useEffect(() => {
     // Opening a thread is use; sending always happens in the thread on screen.
     if (!threadOnScreenKey) return;
@@ -386,17 +404,9 @@ export default function App() {
       };
     },
     onSelect: (entry) =>
-      selectThreadRef.current({ workspaceId: entry.workspaceId, sessionId: entry.session.id }),
+      selectThread({ workspaceId: entry.workspaceId, sessionId: entry.session.id }),
   });
   const threadShortcutOrderRef = useRef<readonly ThreadListEntry[] | null>(null);
-  const focusComposer = () => {
-    window.requestAnimationFrame(() => {
-      if (restoreTopmostDialogFocus()) {
-        return;
-      }
-      composerRef.current?.focus();
-    });
-  };
   const handleViewFileInDiff = useCallback((path: string) => {
     const workspace = selectedWorkspaceRef.current;
     if (!workspace) return;
@@ -724,7 +734,7 @@ export default function App() {
       : undefined,
     threadSidebarModel,
     threadShortcutOrderRef,
-    selectThread: (target) => selectThreadRef.current(target),
+    selectThread,
     threadSearch,
     workbench,
     sidePanelAvailable,
@@ -826,19 +836,6 @@ export default function App() {
     slashMenu.fillComposerFromSlash(command);
   };
 
-  const handleSelectSession = (target: { workspaceId: string; sessionId: string }) => {
-    // Flush any debounced draft write before the active session changes, otherwise the pending
-    // write for the current session is lost (and would land on the wrong session if deferred).
-    flushComposerDraft();
-    viewport.savePosition();
-    if (target.workspaceId === selectedWorkspace?.id && target.sessionId === selectedSession?.id)
-      focusComposer();
-    void updateSnapshot(setSnapshot, () => api.selectSession(target)).catch((error: unknown) => {
-      console.error("[renderer] selectSession failed", error);
-    });
-  };
-  selectThreadRef.current = handleSelectSession;
-
   const handleRespondToExtensionDialog = (
     response:
       | { readonly requestId: string; readonly value: string }
@@ -900,7 +897,7 @@ export default function App() {
 
   const handleOpenScheduledChat = (target: { workspaceId: string; sessionId: string }) => {
     setScheduledEditor(null);
-    handleSelectSession(target);
+    selectThread(target);
   };
 
   const commandPalette =
@@ -936,7 +933,7 @@ export default function App() {
               }
             : undefined
         }
-        onOpenThread={handleSelectSession}
+        onOpenThread={selectThread}
         onOpenWorkspace={wsMenu.selectWorkspace}
         onOpenFile={(path) => {
           if (!selectedWorkspace) return;
@@ -1014,7 +1011,7 @@ export default function App() {
           onOpenExtensions={openExtensions}
           onOpenSettings={openSettings}
           onArchiveSession={threadMenu.archive}
-          onSelectSession={sidebarDrawer.thenDismiss(handleSelectSession)}
+          onSelectSession={sidebarDrawer.thenDismiss(selectThread)}
           onSetSessionPinned={threadMenu.setPinned}
           onUnarchiveSession={threadMenu.restore}
         />
@@ -1182,6 +1179,7 @@ export default function App() {
                     viewport={viewport}
                     threadSearch={threadSearch}
                     onViewFileInDiff={handleViewFileInDiff}
+                    onOpenThread={selectThread}
                     onOpenTurnChange={turnChanges.openTurnChange}
                     onOpenWorkspaceFileLine={handleOpenWorkspaceFileLine}
                     onExtensionAction={runExtensionCardAction}

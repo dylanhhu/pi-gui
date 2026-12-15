@@ -53,6 +53,7 @@ interface ConversationTimelineProps {
   readonly viewport: TimelineViewport;
   readonly threadSearch: ThreadSearchModel;
   readonly onViewFileInDiff?: (path: string) => void;
+  readonly onOpenThread?: (target: { workspaceId: string; sessionId: string }) => void;
   readonly onOpenTurnChange?: OpenTurnChange;
   readonly onForkFromMessage?: (messageIndex: number, preview?: string) => void;
   readonly onOpenWorkspaceFileLine?: (target: WorkspaceFileLine) => void;
@@ -74,6 +75,7 @@ export function ConversationTimeline({
   viewport,
   threadSearch,
   onViewFileInDiff,
+  onOpenThread,
   onOpenTurnChange,
   onForkFromMessage,
   onOpenWorkspaceFileLine,
@@ -217,6 +219,7 @@ export function ConversationTimeline({
                     onToggleThinking={toggleThinking}
                     thinkingPreferences={thinkingPreferences}
                     onViewFileInDiff={onViewFileInDiff}
+                    onOpenThread={onOpenThread}
                     onOpenTurnChange={onOpenTurnChange}
                     sourceMessageIndex={renderedMessageIndexById.get(item.id)}
                     onForkFromMessage={onForkFromMessage}
@@ -331,6 +334,7 @@ interface MeasuredTimelineItemProps {
   readonly onToggleThinking: (id: string) => void;
   readonly thinkingPreferences: ThinkingPreferences;
   readonly onViewFileInDiff?: (path: string) => void;
+  readonly onOpenThread?: (target: { workspaceId: string; sessionId: string }) => void;
   readonly onOpenTurnChange?: OpenTurnChange;
   readonly sourceMessageIndex?: number;
   readonly onForkFromMessage?: (messageIndex: number, preview?: string) => void;
@@ -355,6 +359,7 @@ function MeasuredTimelineItemBase({
   onToggleThinking,
   thinkingPreferences,
   onViewFileInDiff,
+  onOpenThread,
   onOpenTurnChange,
   sourceMessageIndex,
   onForkFromMessage,
@@ -406,6 +411,7 @@ function MeasuredTimelineItemBase({
           onToggleThinking={onToggleThinking}
           thinkingPreferences={thinkingPreferences}
           onViewFileInDiff={onViewFileInDiff}
+          onOpenThread={onOpenThread}
           onOpenTurnChange={onOpenTurnChange}
           sourceMessageIndex={sourceMessageIndex}
           onForkFromMessage={onForkFromMessage}
@@ -502,6 +508,7 @@ function areMeasuredTimelineItemPropsEqual(
     prev.onToggleThinking === next.onToggleThinking &&
     prev.thinkingPreferences === next.thinkingPreferences &&
     prev.onViewFileInDiff === next.onViewFileInDiff &&
+    prev.onOpenThread === next.onOpenThread &&
     prev.onOpenTurnChange === next.onOpenTurnChange &&
     prev.sourceMessageIndex === next.sourceMessageIndex &&
     prev.onForkFromMessage === next.onForkFromMessage &&
