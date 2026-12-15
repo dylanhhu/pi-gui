@@ -1,4 +1,5 @@
 import { resolveCodemodeRow } from "./codemode-presentation";
+import { resolveExtensionRow } from "./extension-row-presentation";
 import { resolveFileChangeRow } from "./file-change-presentation";
 import { resolveGenericRow } from "./generic-presentation";
 import { resolveMcpRow } from "./mcp-presentation";
@@ -7,8 +8,8 @@ import { resolveReadRow } from "./read-presentation";
 import { resolveShellRow } from "./shell-presentation";
 import type { ResolvedToolRow, ToolCallContext } from "./types";
 
-/** Ordered: the first resolver that claims the call draws it. */
-const RESOLVERS = [
+/** Ordered: the first app presentation that claims the call draws it. */
+const APP_RESOLVERS = [
   resolveReadRow,
   resolveFileChangeRow,
   resolveShellRow,
@@ -18,15 +19,16 @@ const RESOLVERS = [
 ] as const;
 
 /**
- * The row for one tool call. Known kinds own their header and body; everything else falls
- * back to the generic row, so a new tool is presentable before it gets a module of its own.
+ * The row for one tool call. App presentations own their tools, an extension's validated
+ * payload draws tools they do not describe, and everything else falls back to the generic
+ * row, so a new tool is presentable before it gets a presentation of its own.
  */
 export function resolveToolRow(context: ToolCallContext): ResolvedToolRow {
-  for (const resolve of RESOLVERS) {
+  for (const resolve of APP_RESOLVERS) {
     const row = resolve(context);
     if (row !== undefined) {
       return row;
     }
   }
-  return resolveGenericRow(context);
+  return resolveExtensionRow(context) ?? resolveGenericRow(context);
 }

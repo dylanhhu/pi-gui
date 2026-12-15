@@ -3,7 +3,15 @@ import type { TimelineToolCall } from "../../../../contracts/timeline-types";
 
 /** The presentation a tool row resolved to. A new kind is a new module plus a registry entry. */
 export type ToolKind =
-  "shell" | "read" | "file-change" | "mcp" | "codemode" | "orchestration" | "scheduled" | "generic";
+  | "shell"
+  | "read"
+  | "file-change"
+  | "mcp"
+  | "codemode"
+  | "orchestration"
+  | "scheduled"
+  | "extension"
+  | "generic";
 
 export interface ToolCallContext {
   readonly item: TimelineToolCall;

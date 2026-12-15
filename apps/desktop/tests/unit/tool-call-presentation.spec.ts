@@ -334,6 +334,60 @@ test("draws a code mode call with its script, nested calls and output", () => {
   expect(body).not.toContain("Script completed");
 });
 
+test("draws an extension's own row from its details payload", () => {
+  const row = resolveToolRow({
+    extensionLabel: "Check-in",
+    item: toolCall({
+      toolName: "checkin",
+      status: "success",
+      input: { action: "add", prompt: "check the build" },
+      output: {
+        content: [{ type: "text", text: "Check-in c1 scheduled." }],
+        details: {
+          action: "add",
+          "pi-gui.row": {
+            summary: "every 30m · check the build",
+            sections: [
+              { title: "Scheduled", rows: [{ label: "c1", value: "every 30m · 0/3 runs" }] },
+            ],
+          },
+        },
+      },
+    }),
+  });
+  expect(row.kind).toBe("extension");
+  expect(textOf(row.summary)).toBe("every 30m · check the build");
+  expect(textOf(row.body?.() ?? null)).toContain("every 30m · 0/3 runs");
+
+  // An app presentation owns its tool even when the result carries a payload.
+  const read = resolveToolRow({
+    item: toolCall({
+      toolName: "read",
+      status: "success",
+      input: { path: "a.ts" },
+      output: {
+        content: [{ type: "text", text: "contents" }],
+        details: { "pi-gui.row": { summary: "ignored" } },
+      },
+    }),
+  });
+  expect(read.kind).toBe("read");
+
+  // A payload with nothing to show is ignored, leaving the generic row's result text.
+  const invalid = resolveToolRow({
+    item: toolCall({
+      toolName: "custom",
+      status: "success",
+      output: {
+        content: [{ type: "text", text: "kept" }],
+        details: { "pi-gui.row": { sections: [] } },
+      },
+    }),
+  });
+  expect(invalid.kind).toBe("generic");
+  expect(textOf(invalid.body?.() ?? null)).toContain("kept");
+});
+
 test("draws pi-gui's native tools from their structured details", () => {
   // Each tool is one row of the same table; the summaries are what a reader sees first.
   const summaries: Record<string, NativeToolView | undefined> = {

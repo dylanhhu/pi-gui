@@ -274,6 +274,47 @@ test("draws every tool row kind from transcript events", async () => {
     await scheduledRow.scrollIntoViewIfNeeded();
     await shoot("scheduled-expanded.png");
 
+    // ── An extension's payload draws its own tool: sections without app code ──
+    await emit({
+      type: "toolStarted",
+      sessionRef,
+      timestamp,
+      toolName: "checkin",
+      callId: "extension-1",
+      input: { action: "add", prompt: "check the build" },
+    });
+    await emit({
+      type: "toolFinished",
+      sessionRef,
+      timestamp,
+      callId: "extension-1",
+      success: true,
+      output: {
+        content: [{ type: "text", text: "Check-in c1 scheduled." }],
+        details: {
+          action: "add",
+          "pi-gui.row": {
+            summary: "every 30m · check the build",
+            sections: [
+              { title: "Scheduled", rows: [{ label: "c1", value: "every 30m · 0/3 runs" }] },
+            ],
+          },
+        },
+      },
+    });
+    const extensionRow = window.locator('.timeline-tool[data-tool-kind="extension"]');
+    await expect(extensionRow).toHaveCount(1);
+    await expect(extensionRow.locator(".timeline-tool__label")).toContainText(
+      "every 30m · check the build",
+    );
+    await extensionRow.locator(".timeline-tool__header").click();
+    await expect(extensionRow.locator(".timeline-tool__arg-name")).toHaveText("c1");
+    await expect(extensionRow.locator(".timeline-tool__arg-value")).toHaveText(
+      "every 30m · 0/3 runs",
+    );
+    await extensionRow.scrollIntoViewIfNeeded();
+    await shoot("extension-expanded.png");
+
     // ── A write with a diff keeps the diff row and its line counts ──
     const diff = "--- a/notes.md\n+++ b/notes.md\n@@ -1 +1,2 @@\n one\n+two\n";
     await emit({
