@@ -753,6 +753,11 @@
   overflow-wrap: anywhere;
 }
 
+.timeline-tool__pre[data-tone="error"],
+.timeline-tool__arg-name--error {
+  color: var(--error-ink);
+}
+
 .timeline-tool__meta {
   display: flex;
   flex-wrap: wrap;

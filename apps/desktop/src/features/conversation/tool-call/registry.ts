@@ -2,6 +2,7 @@ import { resolveCodemodeRow } from "./codemode-presentation";
 import { resolveFileChangeRow } from "./file-change-presentation";
 import { resolveGenericRow } from "./generic-presentation";
 import { resolveMcpRow } from "./mcp-presentation";
+import { resolveNativeToolRow } from "./native-tools-presentation";
 import { resolveReadRow } from "./read-presentation";
 import { resolveShellRow } from "./shell-presentation";
 import type { ResolvedToolRow, ToolCallContext } from "./types";
@@ -13,6 +14,7 @@ const RESOLVERS = [
   resolveShellRow,
   resolveMcpRow,
   resolveCodemodeRow,
+  resolveNativeToolRow,
 ] as const;
 
 /**

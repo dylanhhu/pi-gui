@@ -83,7 +83,7 @@ test("keeps only the tail of a chatty running call", () => {
   expect(toolStreamingTail("short")).toBe("short");
 });
 
-test("drops the streamed tail when a progress update arrives without text", () => {
+test("a progress tick keeps the tail the call already streamed", () => {
   const { send, row } = fixture();
   send(started);
   send({ type: "toolUpdated", sessionRef, timestamp, callId: "call-1", text: "partial" });

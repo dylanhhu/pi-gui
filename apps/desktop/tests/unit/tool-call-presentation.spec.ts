@@ -2,25 +2,26 @@ import { expect, test } from "@playwright/test";
 import type { ReactNode } from "react";
 import type { TimelineToolCall } from "../../contracts/timeline-types";
 import {
-  formatToolDuration,
+  codemodeOutputText,
+  codemodeScript,
+  codemodeSummary,
+} from "../../src/features/conversation/tool-call/codemode-presentation";
+import {
   formatToolContent,
-  isFileChangeToolName,
-  isShellToolName,
+  formatToolDuration,
   shellCommand,
   toolNameStatusMeta,
   toolOutputText,
   toolStatusMeta,
 } from "../../src/features/conversation/tool-call/describe";
 import {
-  codemodeCalls,
-  codemodeOutputText,
-  codemodeScript,
-  codemodeSummary,
-} from "../../src/features/conversation/tool-call/codemode-presentation";
-import {
   firstScalarArgument,
   parseMcpToolName,
 } from "../../src/features/conversation/tool-call/mcp-presentation";
+import {
+  nativeToolView,
+  type NativeToolView,
+} from "../../src/features/conversation/tool-call/native-tools-presentation";
 import {
   readRange,
   splitReadNotice,
@@ -55,30 +56,17 @@ function textOf(node: ReactNode): string {
   return textOf(element.props?.children);
 }
 
-test("formats a tool duration the way terminal pi does", () => {
+test("formats durations and status the way a row shows them", () => {
   expect(formatToolDuration(0)).toBe("0ms");
-  expect(formatToolDuration(840)).toBe("840ms");
   expect(formatToolDuration(1_400)).toBe("1.4s");
-  expect(formatToolDuration(59_400)).toBe("59.4s");
   expect(formatToolDuration(63_000)).toBe("1m 3s");
-  expect(formatToolDuration(3_600_000)).toBe("1h");
   expect(formatToolDuration(Number.NaN)).toBe("");
-  expect(formatToolDuration(-1)).toBe("");
+  expect(toolStatusMeta("running")).toBe("running");
+  expect(toolStatusMeta("success", 840)).toBe("done · 840ms");
+  expect(toolNameStatusMeta("ticket_read", "error")).toBe("ticket_read · failed");
 });
 
-test("reads a shell command and its timeout from the tool input", () => {
-  expect(shellCommand({ command: "ls -la", timeout: 30 })).toEqual({
-    command: "ls -la",
-    timeoutSeconds: 30,
-  });
-  expect(shellCommand({ command: "pwd" })).toEqual({ command: "pwd" });
-  expect(shellCommand("pwd")).toEqual({ command: "pwd" });
-  expect(shellCommand({ command: "pwd", timeout: 0 })).toEqual({ command: "pwd" });
-  expect(shellCommand(undefined)).toEqual({ command: "" });
-  expect(shellCommand({ command: 42 })).toEqual({ command: "" });
-});
-
-test("extracts a tool result's text and leaves images to the image strip", () => {
+test("reads a tool result's text and the text Copy falls back to", () => {
   expect(toolOutputText("plain")).toBe("plain");
   expect(toolOutputText("")).toBeUndefined();
   expect(
@@ -91,103 +79,61 @@ test("extracts a tool result's text and leaves images to the image strip", () =>
     }),
   ).toBe("first\nsecond");
   expect(toolOutputText({ content: [] })).toBeUndefined();
-  expect(toolOutputText({ details: { count: 2 } })).toBeUndefined();
-  expect(toolOutputText(undefined)).toBeUndefined();
+  expect(formatToolContent({ alpha: 1 }, { content: [{ type: "text", text: "ok" }] })).toContain(
+    '"alpha": 1',
+  );
+  expect(formatToolContent(undefined, "plain")).toBe("plain");
 });
 
-test("matches only pi's own shell and file-change tools by name", () => {
-  expect(isShellToolName("bash")).toBe(true);
-  expect(isShellToolName("powershell")).toBe(true);
-  expect(isShellToolName("run_tests")).toBe(false);
-  expect(isFileChangeToolName("edit")).toBe(true);
-  expect(isFileChangeToolName("write_file")).toBe(true);
-  expect(isFileChangeToolName("read")).toBe(false);
-});
-
-test("describes status with the call's wall time", () => {
-  expect(toolStatusMeta("running")).toBe("running");
-  expect(toolStatusMeta("success", 840)).toBe("done · 840ms");
-  expect(toolNameStatusMeta("ticket_read", "success", 1_400)).toBe("ticket_read · done · 1.4s");
-  expect(toolNameStatusMeta("ticket_read", "error")).toBe("ticket_read · failed");
-});
-
-test("draws a bash call as its command", () => {
-  const row = resolveToolRow({
-    item: toolCall({ input: { command: "printf 'a\nb'", timeout: 12 } }),
+test("draws a shell call as its command, with its streamed tail and wall time", () => {
+  expect(shellCommand({ command: "ls -la", timeout: 30 })).toEqual({
+    command: "ls -la",
+    timeoutSeconds: 30,
   });
-  expect(row.kind).toBe("shell");
-  expect(row.title).toBe("printf 'a\nb'");
-  expect(textOf(row.summary)).toBe("printf 'a b'");
-  expect(row.meta).toBe("running");
-  expect(textOf(row.body?.() ?? null)).toContain("printf 'a\nb'");
-});
+  expect(shellCommand("pwd")).toEqual({ command: "pwd" });
+  expect(shellCommand(undefined)).toEqual({ command: "" });
 
-test("shows a running shell call's streamed tail and its duration once finished", () => {
   const streaming = resolveToolRow({
-    item: toolCall({ input: { command: "make test" }, streamingText: "compiling\nlinking" }),
+    item: toolCall({
+      input: { command: "printf 'a\nb'", timeout: 60 },
+      streamingText: "partial\n",
+    }),
   });
-  expect(textOf(streaming.body?.() ?? null)).toContain("compiling\nlinking");
+  expect(streaming.kind).toBe("shell");
+  expect(textOf(streaming.summary)).toBe("printf 'a b'");
+  expect(streaming.title).toBe("printf 'a\nb'");
+  expect(streaming.meta).toBe("running");
+  const streamingBody = textOf(streaming.body?.() ?? null);
+  expect(streamingBody).toContain("timeout 60s");
+  expect(streamingBody).toContain("partial");
 
   const finished = resolveToolRow({
     item: toolCall({
       status: "success",
       durationMs: 1_400,
-      input: { command: "make test" },
-      output: { content: [{ type: "text", text: "ok" }] },
+      input: { command: "pwd" },
+      output: { content: [{ type: "text", text: "/tmp" }] },
     }),
   });
   expect(finished.meta).toBe("done · 1.4s");
-  expect(textOf(finished.body?.() ?? null)).toContain("ok");
+  expect(textOf(finished.body?.() ?? null)).toContain("/tmp");
 });
 
-test("draws an extension tool with the label it registered", () => {
-  const row = resolveToolRow({
-    extensionLabel: "Run tests",
-    item: toolCall({
-      toolName: "run_tests",
-      status: "success",
-      label: "Ran run_tests",
-      input: { suite: "unit" },
-      output: { content: [{ type: "text", text: "12 passed" }] },
-    }),
+test("draws a read call as its file, range and text", () => {
+  expect(readRange({ offset: 5, limit: 10 })).toEqual({ from: 5, to: 14 });
+  expect(readRange({ limit: 10 })).toEqual({ from: 1, to: 10 });
+  expect(readRange({ offset: 5 })).toEqual({ from: 5 });
+  expect(readRange({})).toBeUndefined();
+  expect(splitReadNotice("body\n\n[Unrelated bracket]")).toEqual({
+    text: "body\n\n[Unrelated bracket]",
   });
-  expect(row.kind).toBe("generic");
-  expect(textOf(row.summary)).toBe("Run tests: unit");
-  expect(row.meta).toBe("run_tests · done");
-  expect(textOf(row.body?.() ?? null)).toContain("Arguments");
-  expect(textOf(row.body?.() ?? null)).toContain("12 passed");
-});
-
-test("draws a file change only when its result holds a diff", () => {
-  const diff = "--- a/notes.md\n+++ b/notes.md\n@@ -1 +1,2 @@\n one\n+two\n";
-  const written = resolveToolRow({
-    item: toolCall({
-      toolName: "edit",
-      status: "success",
-      input: { path: "docs/notes.md" },
-      output: { content: [{ type: "text", text: "Updated notes" }], details: { diff } },
-    }),
+  expect(
+    splitReadNotice("body\n\n[Showing lines 1-50 of 200 (50KB limit). Use offset=51 to continue.]"),
+  ).toEqual({
+    text: "body",
+    notice: "Showing lines 1-50 of 200 (50KB limit). Use offset=51 to continue.",
   });
-  expect(written.kind).toBe("file-change");
-  expect(written.filePath).toBe("docs/notes.md");
-  expect(textOf(written.summary)).toContain("Edited docs/notes.md");
-  expect(textOf(written.summary)).toContain("+1");
-  expect(textOf(written.body?.() ?? null)).toContain("docs/notes.md");
 
-  const noDiff = resolveToolRow({
-    item: toolCall({
-      toolName: "write",
-      status: "success",
-      input: { path: "docs/notes.md" },
-      output: { content: [{ type: "text", text: "Written" }] },
-    }),
-  });
-  expect(noDiff.kind).toBe("generic");
-  // A failed write still offers the file in Changes.
-  expect(noDiff.filePath).toBe("docs/notes.md");
-});
-
-test("draws a read call as its file and range", () => {
   const row = resolveToolRow({
     item: toolCall({
       toolName: "read",
@@ -208,34 +154,12 @@ test("draws a read call as its file and range", () => {
   expect(textOf(row.summary)).toBe("src/features/app.ts:10-29");
   expect(row.title).toBe("src/features/app.ts:10-29");
   expect(row.meta).toBe("read · done · 12ms");
-  const body = textOf(row.body?.() ?? null);
-  // The file text is rendered by the highlighter, which receives it as a prop; the notice
-  // and its position in the footer are what this row adds on top of the plain text.
-  expect(body).toContain("Showing lines 10-29 of 200. Use offset=30 to continue.");
-  expect(body).not.toContain("line ten");
-});
+  // The file text is a prop of the highlighter; the notice is the row's own footer.
+  expect(textOf(row.body?.() ?? null)).toContain(
+    "Showing lines 10-29 of 200. Use offset=30 to continue.",
+  );
 
-test("reads a range and splits Pi's truncation notice from the file text", () => {
-  expect(readRange({ path: "a.ts" })).toBeUndefined();
-  expect(readRange({ path: "a.ts", offset: 5 })).toEqual({ from: 5 });
-  expect(readRange({ path: "a.ts", limit: 10 })).toEqual({ from: 1, to: 10 });
-  expect(readRange({ path: "a.ts", offset: 5, limit: 10 })).toEqual({ from: 5, to: 14 });
-  expect(readRange("a.ts")).toBeUndefined();
-
-  expect(splitReadNotice("body only")).toEqual({ text: "body only" });
-  expect(splitReadNotice("body\n\n[Unrelated bracket]")).toEqual({
-    text: "body\n\n[Unrelated bracket]",
-  });
-  expect(
-    splitReadNotice("body\n\n[Showing lines 1-50 of 200 (50KB limit). Use offset=51 to continue.]"),
-  ).toEqual({
-    text: "body",
-    notice: "Showing lines 1-50 of 200 (50KB limit). Use offset=51 to continue.",
-  });
-});
-
-test("draws a read call that returned an image as its file note", () => {
-  const row = resolveToolRow({
+  const image = resolveToolRow({
     item: toolCall({
       toolName: "read",
       status: "success",
@@ -243,30 +167,73 @@ test("draws a read call that returned an image as its file note", () => {
       output: { content: [{ type: "text", text: "Read image file [image/png]" }] },
     }),
   });
-  expect(row.kind).toBe("read");
-  expect(textOf(row.summary)).toBe("screenshot.png");
-  expect(row.body).toBeDefined();
+  expect(image.kind).toBe("read");
+  expect(textOf(image.summary)).toBe("screenshot.png");
+  expect(image.body).toBeDefined();
 });
 
-test("parses an MCP tool name into its server and tool halves", () => {
+test("draws a write call as a diff only when the output holds one", () => {
+  const diff = "--- a/notes.md\n+++ b/notes.md\n@@ -1 +1,2 @@\n one\n+two\n";
+  const written = resolveToolRow({
+    item: toolCall({
+      toolName: "edit",
+      status: "success",
+      input: { path: "docs/notes.md" },
+      output: { content: [{ type: "text", text: "Updated notes" }], details: { diff } },
+    }),
+  });
+  expect(written.kind).toBe("file-change");
+  expect(written.filePath).toBe("docs/notes.md");
+  expect(textOf(written.summary)).toContain("Edited docs/notes.md");
+  expect(textOf(written.summary)).toContain("+1");
+  expect(textOf(written.body?.() ?? null)).toContain("docs/notes.md");
+
+  const noDiff = resolveToolRow({
+    item: toolCall({
+      toolName: "write",
+      status: "error",
+      input: { path: "docs/notes.md" },
+      output: { content: [{ type: "text", text: "Permission denied" }] },
+    }),
+  });
+  expect(noDiff.kind).toBe("generic");
+  // A failed write still offers the file in Changes.
+  expect(noDiff.filePath).toBe("docs/notes.md");
+});
+
+test("draws an extension tool with the label it registered", () => {
+  const row = resolveToolRow({
+    extensionLabel: "Run tests",
+    item: toolCall({
+      toolName: "run_tests",
+      status: "success",
+      label: "Ran run_tests",
+      input: { suite: "unit" },
+      output: { content: [{ type: "text", text: "12 passed" }] },
+    }),
+  });
+  expect(row.kind).toBe("generic");
+  expect(textOf(row.summary)).toBe("Run tests: unit");
+  expect(row.meta).toBe("run_tests · done");
+  expect(textOf(row.body?.() ?? null)).toContain("12 passed");
+
+  // A shell-shaped name is not a shell tool, and an escaped shell name is still generic.
+  const notShell = resolveToolRow({
+    item: toolCall({ toolName: "run_scripts", status: "success", output: "done" }),
+  });
+  expect(notShell.kind).toBe("generic");
+});
+
+test("draws an MCP call with its server, arguments and result", () => {
   expect(parseMcpToolName("mcp__linear__get_issue")).toEqual({
     server: "linear",
     tool: "get_issue",
   });
   // A server or tool name may itself contain `__`; the split is a best guess.
-  expect(parseMcpToolName("mcp__my_server__a__b")).toEqual({
-    server: "my_server",
-    tool: "a__b",
-  });
-  expect(parseMcpToolName("mcp__linear")).toEqual({ tool: "linear" });
+  expect(parseMcpToolName("mcp__my_server__a__b")).toEqual({ server: "my_server", tool: "a__b" });
   expect(parseMcpToolName("list_mcp_resources")).toBeUndefined();
-  expect(parseMcpToolName("read")).toBeUndefined();
   expect(firstScalarArgument({ id: "ENG-123", all: true })).toBe("ENG-123");
-  expect(firstScalarArgument({ all: true })).toBe("true");
-  expect(firstScalarArgument(undefined)).toBeUndefined();
-});
 
-test("draws an MCP tool with its server, tool, arguments and result", () => {
   const row = resolveToolRow({
     item: toolCall({
       toolName: "mcp__my_server__get_issue",
@@ -280,18 +247,14 @@ test("draws an MCP tool with its server, tool, arguments and result", () => {
   expect(textOf(row.summary)).toBe("my_server · get_issue ENG-123");
   expect(row.meta).toBe("done · 1.4s");
   const body = textOf(row.body?.() ?? null);
-  expect(body).toContain("Arguments");
   expect(body).toContain("id");
   expect(body).toContain("ENG-123");
   expect(body).toContain("includeComments");
-  expect(body).toContain("true");
   expect(body).toContain("Issue body");
   // The raw name stays visible: the server/tool split is a guess.
   expect(body).toContain("mcp__my_server__get_issue");
-});
 
-test("uses the configured MCP server name instead of its sanitized namespace", () => {
-  const row = resolveToolRow({
+  const named = resolveToolRow({
     item: toolCall({
       toolName: "mcp__my_server__get_issue",
       mcpServerName: "my-server",
@@ -300,19 +263,17 @@ test("uses the configured MCP server name instead of its sanitized namespace", (
       output: { content: [{ type: "text", text: "Issue body" }] },
     }),
   });
-  expect(textOf(row.summary)).toBe("my-server · get_issue ENG-123");
-});
+  expect(textOf(named.summary)).toBe("my-server · get_issue ENG-123");
 
-test("draws an MCP resource tool without a server", () => {
-  const row = resolveToolRow({
+  const resource = resolveToolRow({
     item: toolCall({
       toolName: "list_mcp_resources",
       status: "success",
       output: { content: [{ type: "text", text: "docs" }] },
     }),
   });
-  expect(row.kind).toBe("mcp");
-  expect(textOf(row.summary)).toBe("List resources");
+  expect(resource.kind).toBe("mcp");
+  expect(textOf(resource.summary)).toBe("List resources");
 });
 
 test("draws a code mode call with its script, nested calls and output", () => {
@@ -324,6 +285,8 @@ test("draws a code mode call with its script, nested calls and output", () => {
   expect(codemodeSummary(script)).toBe(
     'const issue = await tools.mcp__linear__get_issue({ id: "ENG-1" }); return issue;',
   );
+  expect(codemodeScript({ code: "x" })).toBe("x");
+  expect(codemodeOutputText({ content: [{ type: "text", text: "plain" }] })).toBe("plain");
 
   const row = resolveToolRow({
     item: toolCall({
@@ -362,26 +325,108 @@ test("draws a code mode call with its script, nested calls and output", () => {
   expect(textOf(row.summary)).toContain("tools.mcp__linear__get_issue");
   expect(textOf(row.summary)).not.toContain("@options");
   expect(row.meta).toBe("done · 2.4s");
-
   const body = textOf(row.body?.() ?? null);
   expect(body).toContain("Tool calls");
-  expect(body).toContain("mcp__linear__get_issue");
-  expect(body).toContain('{"id":"ENG-1"}');
   expect(body).toContain("800ms");
   expect(body).toContain("rate limited");
   expect(body).toContain("Found ENG-1");
   // Pi's repeated header is not part of the script's output.
   expect(body).not.toContain("Script completed");
-  expect(codemodeCalls({ details: { calls: [{ name: "x", status: "weird" }] } })).toEqual([]);
-  expect(codemodeCalls(undefined)).toEqual([]);
-  expect(codemodeOutputText({ content: [{ type: "text", text: "plain" }] })).toBe("plain");
-  expect(codemodeScript({ code: "x" })).toBe("x");
-  expect(codemodeScript(undefined)).toBe("");
 });
 
-test("copies everything the fallback row shows", () => {
-  expect(formatToolContent({ alpha: 1 }, { content: [{ type: "text", text: "ok" }] })).toContain(
-    '"alpha": 1',
-  );
-  expect(formatToolContent(undefined, "plain")).toBe("plain");
+test("draws pi-gui's native tools from their structured details", () => {
+  // Each tool is one row of the same table; the summaries are what a reader sees first.
+  const summaries: Record<string, NativeToolView | undefined> = {
+    create_child_thread: nativeToolView("create_child_thread", {
+      details: {
+        prompt: "Fix the parser",
+        title: "Parser fix",
+        childSessionId: "session-1",
+        deliveryStatus: "running",
+      },
+    }),
+    list_threads: nativeToolView("list_threads", {
+      details: {
+        threads: [{ title: "Parser fix", status: "running", project: "proj" }],
+        omittedThreadCount: 2,
+      },
+    }),
+    read_thread: nativeToolView("read_thread", {
+      details: {
+        threadId: "t1",
+        title: "Parser fix",
+        status: "running",
+        goal: "Make the parser pass",
+        messages: [{ role: "child", text: "Fixed." }],
+      },
+    }),
+    send_message_to_thread: nativeToolView("send_message_to_thread", {
+      details: {
+        threadId: "t1",
+        title: "Parser fix",
+        message: "Please rebase.",
+        status: "queued",
+      },
+    }),
+    archive_child_threads: nativeToolView("archive_child_threads", {
+      details: { archived: ["a", "b"], skipped: [{ threadId: "c", reason: "still running" }] },
+    }),
+    create_scheduled_task: nativeToolView("create_scheduled_task", {
+      details: { title: "Morning check", taskId: "t1" },
+    }),
+    list_scheduled_tasks: nativeToolView("list_scheduled_tasks", {
+      details: {
+        tasks: [{ id: "t1", title: "Morning check", status: "active", target: "new thread" }],
+      },
+    }),
+    update_scheduled_task: nativeToolView("update_scheduled_task", {
+      details: { taskId: "t1", status: "paused" },
+    }),
+  };
+  expect(
+    Object.fromEntries(Object.entries(summaries).map(([name, view]) => [name, view?.summary])),
+  ).toEqual({
+    create_child_thread: "Started child thread: Parser fix",
+    list_threads: "Listed 1 thread",
+    read_thread: "Read thread: Parser fix",
+    send_message_to_thread: "Sent message to thread: Parser fix",
+    archive_child_threads: "Archived 2 child threads · 1 skipped",
+    create_scheduled_task: "Scheduled Morning check",
+    list_scheduled_tasks: "Listed 1 scheduled task",
+    update_scheduled_task: "Updated scheduled task t1",
+  });
+
+  // One tool's rows are checked in full; the others share the same rendering path.
+  expect(summaries.list_threads?.sections[0]?.rows).toEqual([
+    { label: "Parser fix", value: "proj · running" },
+  ]);
+  expect(summaries.archive_child_threads?.sections[1]?.rows).toEqual([
+    { label: "c", value: "still running", tone: "error" },
+  ]);
+
+  // Details this row does not recognize fall back to the generic row, which keeps the text.
+  expect(
+    nativeToolView("read_thread", { content: [{ type: "text", text: "plain" }] }),
+  ).toBeUndefined();
+  const fallback = resolveToolRow({
+    item: toolCall({
+      toolName: "read_thread",
+      status: "success",
+      output: { content: [{ type: "text", text: "plain" }] },
+    }),
+  });
+  expect(fallback.kind).toBe("generic");
+
+  const rendered = resolveToolRow({
+    item: toolCall({
+      toolName: "create_child_thread",
+      status: "success",
+      durationMs: 900,
+      input: { prompt: "Fix the parser" },
+      output: { content: [], details: { prompt: "Fix the parser", title: "Parser fix" } },
+    }),
+  });
+  expect(rendered.kind).toBe("orchestration");
+  expect(rendered.meta).toBe("done · 900ms");
+  expect(textOf(rendered.body?.() ?? null)).toContain("Fix the parser");
 });

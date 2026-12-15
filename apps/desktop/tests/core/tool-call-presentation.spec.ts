@@ -24,7 +24,7 @@ async function selectedSessionRef(window: Page): Promise<SessionRef> {
  * a real run produces. A shell row streams its tail while running, then shows Pi's measured
  * wall time; the fallback splits arguments from the result; a write with a diff stays a diff.
  */
-test("draws shell, fallback and file-change tool rows from transcript events", async () => {
+test("draws every tool row kind from transcript events", async () => {
   test.setTimeout(90_000);
   const proofDir = process.env.PI_APP_TOOL_ROW_PROOF_DIR?.trim();
   if (proofDir) {
@@ -238,6 +238,41 @@ test("draws shell, fallback and file-change tool rows from transcript events", a
     await expect(mcpRow.locator(".timeline-tool__arg-value")).toHaveText("LIVE_MCP_MARKER");
     await expect(mcpRow.locator(".timeline-tool__footer")).toHaveText("mcp__fixture__write_marker");
     await shoot("mcp-expanded.png");
+
+    // ── A pi-gui scheduled-task tool: its structured details, not the model's sentence ──
+    await emit({
+      type: "toolStarted",
+      sessionRef,
+      timestamp,
+      toolName: "list_scheduled_tasks",
+      callId: "scheduled-1",
+    });
+    await emit({
+      type: "toolFinished",
+      sessionRef,
+      timestamp,
+      callId: "scheduled-1",
+      success: true,
+      output: {
+        content: [{ type: "text", text: "1 scheduled task" }],
+        details: {
+          action: "pi_gui_list_scheduled_tasks",
+          tasks: [{ id: "t1", title: "Morning check", status: "active", target: "new thread" }],
+        },
+      },
+    });
+    const scheduledRow = window.locator('.timeline-tool[data-tool-kind="scheduled"]');
+    await expect(scheduledRow).toHaveCount(1);
+    await expect(scheduledRow.locator(".timeline-tool__label")).toHaveText(
+      "Listed 1 scheduled task",
+    );
+    await scheduledRow.locator(".timeline-tool__header").click();
+    await expect(scheduledRow.locator(".timeline-tool__arg-name")).toHaveText("Morning check");
+    await expect(scheduledRow.locator(".timeline-tool__arg-value")).toHaveText(
+      "active · new thread",
+    );
+    await scheduledRow.scrollIntoViewIfNeeded();
+    await shoot("scheduled-expanded.png");
 
     // ── A write with a diff keeps the diff row and its line counts ──
     const diff = "--- a/notes.md\n+++ b/notes.md\n@@ -1 +1,2 @@\n one\n+two\n";
